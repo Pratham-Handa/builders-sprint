@@ -14,7 +14,7 @@ const Card = ({ label, children, className = "", ...r }) => (
 );
 
 export default function Lesson() {
-  const { api } = useAppData();
+  const { api, reload } = useAppData();
   const nav = useNavigate();
   const [q] = useSearchParams();
   const body = { concept: q.get("concept") || "", interest: q.get("interest") || "Everyday life", depth: q.get("depth") || "quick" };
@@ -27,7 +27,7 @@ export default function Lesson() {
     api.post("/learn/lesson", body).then((r) => { setRes(r); setState(r.state); }).catch((e) => setErr(errMsg(e)));
   }, [q.toString()]); // eslint-disable-line
   const mark = async (s, to) => {
-    try { await api.post("/learn/progress", { ...body, state: s, correct: picked === null ? null : picked === res.lesson.check.answer_index }); setState(s); if (to) nav(to); else toast.success("Marked as done."); }
+    try { await api.post("/learn/progress", { ...body, state: s, correct: picked === null ? null : picked === res.lesson.check.answer_index }); setState(s); if (to) { await reload(); nav(to); } else toast.success("Marked as done."); }
     catch (e) { toast.error(errMsg(e)); }
   };
   if (err) return <Shell><p data-testid="lesson-error" className="card-ink bg-sun-soft p-5">{err}</p><Link to="/app/learn" className="btn-ghost mt-4">Back to Learn</Link></Shell>;
@@ -62,7 +62,7 @@ export default function Lesson() {
           <div className="mt-3 grid gap-2">
             {c.options.map((o, i) => (
               <button key={o} data-testid={`check-option-${i}`} disabled={picked !== null} onClick={() => setPicked(i)}
-                className={`rounded-xl border-2 border-ink p-3 text-left text-[15px] transition-colors ${picked === null ? "hover:bg-sun-soft" : i === c.answer_index ? "bg-signal/40" : i === picked ? "bg-white opacity-60" : "opacity-60"}`}>{o}</button>
+                className={`rounded-xl border-2 border-ink p-3 text-left text-[15px] transition-colors ${picked === null ? "hover:bg-sun-soft" : i === c.answer_index ? "bg-signal/40" : i === picked ? "bg-red-100" : "opacity-60"}`}>{o}</button>
             ))}
           </div>
           {picked !== null && <p data-testid="check-result" className="pop mt-3 text-sm"><b>{picked === c.answer_index ? "Right. " : "Not quite. "}</b>{c.why}</p>}

@@ -35,6 +35,7 @@ export default function PublicProfile() {
         <div className="mt-8 grid gap-8 md:grid-cols-[1fr_1.2fr]">
           <section className="space-y-4 rounded-2xl border-2 border-ink bg-white p-6">
             <SectionLabel>Pillars (verified only)</SectionLabel>
+            <p data-testid="pub-core-addon" className="flex justify-between text-sm font-semibold"><span>Core <Mono>{(scaled("structure", p.pillars.structure) + scaled("viva", p.pillars.viva)).toFixed(1)}/70</Mono></span><span>Add-ons <Mono>+{(scaled("hygiene", p.pillars.hygiene) + scaled("production", p.pillars.production)).toFixed(1)}/30</Mono></span></p>
             {["structure", "viva", "hygiene", "production"].map((k) => <PillarBar key={k} id={`pub-${k}`} label={`${PILLAR_LABELS[k]}${PILLAR_META[k].tag === "Add-on" ? " (add-on)" : ""}`} points={scaled(k, p.pillars[k])} max={PILLAR_META[k].max} verified />)}
           </section>
           <section className="rounded-2xl border-2 border-ink bg-white p-6">

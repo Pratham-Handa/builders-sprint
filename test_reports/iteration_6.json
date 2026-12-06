@@ -1,0 +1,45 @@
+{
+  "summary": "Final end-to-end check against real services (the LLM proxy worked all through this run). A brand-new user (final1+clerk_test) went through the whole journey in the UI and every step passed. Ticket sign-in took about 7s. Onboarding: consent, typed skills (Python/FastAPI/SQL), GitHub skip, Goal 'Understand them deeply' with Cricket and Gaming chips, Why step, then the 'What would you like to do first?' screen. 'Scan my repo now' opened /app/gap with 3 'Needs proof' rows, then Mission (contract c1 'REST API with Auth'). Submitting testdrivenio/fastapi-crud-async went to Review, which moved to Score on its own in 22s. Score showed 44.2, Core 30.8/70, Add-ons +13.4/30 and 'Provisional: pass the viva to verify'. Inspector: Structure 4 problems, Hygiene 3, Production 2. All 9 have non-empty problem, why_it_matters and fix_steps, with no backticks, and quick checks show in every tab. Ticking 2 Hygiene problems gave 'ticked: 2/9'. Viva: 3 block questions and 2 why questions answered with starter chips (LLM grading about 2.3s each) gave 21/25, passed. Score then showed 73.6, Verified, Core 60.2 + 13.4. The re-run (rerun-btn) finished in 18s. Its rerun-card shows 73.6 -> 77.8 (+4.2), 3 gone, 6 still there (the 2 ticked ones flagged 'you ticked it, but it is still showing'), 1 new. The viva carried over, so the re-run stays verified. Learn: concept-auth with Cricket/quick loaded in 0.2s from the shared cache with the 'saved lesson' label. It has plain/analogy/fits/breaks, a Mermaid svg (no fallback) and a quick check. Mark as done shows the share panel; the card image is 1200px wide; LinkedIn and WhatsApp links contain /api/learn/public/79929a91df2fa369d6a6/share. /l/<key> opens logged-out in 0.6s, and reopening the lesson took 0.2s. Free-text 'Docker volumes' generated fresh in 12.4s with an svg diagram. Events: Link import of lu.ma/discover took 3.1s; Poster import of a PIL PNG took 3.0s and filled title, date, place and skills correctly. Publish works, the event shows on /events, the owner sees Edit/Unpublish/Delete, unpublish hides it from logged-out GET /api/events (draft returns 404), and delete works. The bell for the newly verified user lists 'Backend Basics Night' (matches Python, FastAPI, Docker). Config pytest: 15/15 passed (env presence, GitHub token rate limit 5000, CORS preflight, public routes, 401s, review/re-run integrity, re-run with a different repo returns 400). Regression: landing sections, /p/demo-student 84.3 with 4 lessons and a 3-day streak, demo load gives 84.3 plus a 4-step tour, and at 390px no page overflows (scrollWidth 390) and the bell is 36x36. No new tracebacks or 500s in the backend logs during this run; the earlier 502 tracebacks are from 15:16-15:21, when the proxy was down.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/submissions (rerun_of) + pipeline.compare_runs", "issue": "A re-run on the SAME commit (sha 4fa7ae9 both times, nothing pushed) still showed 'AFTER YOUR FIXES 73.6 -> 77.8 +4.2', '3 gone since last time', 1 new problem, and Code Structure went from 22 to 25. The cause is LLM non-determinism, but the page presents it as progress the student made. Nothing checks whether new sha == prev sha."},
+      {"endpoint": "GET /api/health or /api/", "issue": "No health or root endpoint (both 404). Add a cheap GET /api/health for deployment and uptime checks."},
+      {"endpoint": "/api/events/import-link", "issue": "A listing page (lu.ma/discover) is imported as one event with title 'Discover Events · Luma' and empty when/where, with no warning that this is not a single event page."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Lesson.jsx mark('skipped','/app')", "issue": "After 'Skip for now' the user lands on /app but resume-lesson-cta does NOT show until a full page reload. Mission reads cached useAppData() and mark() never calls reload() before nav(). The backend did save the skipped lesson (lessons_open has it), and after a fresh load the CTA shows.", "selector": "[data-testid=resume-lesson-cta]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Header at 390px", "issues": ["The '30-second tour' button wraps onto 3 lines ('30-/second/tour') and makes the header taller. Use whitespace-nowrap plus an icon-only or shorter label on small screens. The bell itself is fine at 36x36."]},
+      {"screen": "Inspector fixed-toggle", "issues": ["When ticked, the label reads 'I fixed this one   . Re-run the review to confirm it.' with a floating period after the gap. Drop the leading '.' or put the text on its own line."]},
+      {"screen": "Lesson quick check", "issues": ["When the wrong option is picked, only the correct option turns green; the picked wrong option is not marked (e.g. red)."]},
+      {"screen": "/l/<key> shared lesson", "issues": ["No Mermaid diagram on the public lesson page (svg count 0), though the in-app lesson has one. Fine if intended."]},
+      {"screen": "/p/demo-student", "issues": ["Pillars show as one list with '(add-on)' suffixes; there are no Core x/70 and Add-ons +y/30 subtotals like on the Score page."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter6_final_flow_config.py", "/app/test_reports/pytest/iter6_results.xml"],
+  "action_items": [
+    "Re-run integrity: if the new sha equals the previous run's sha, show 'No new commits since your last review' (or reuse the previous findings and score) instead of 'After your fixes' with a delta caused by LLM variance",
+    "Lesson.jsx: call reload() from useAppData before nav('/app') in mark(), so resume-lesson-cta appears right after 'Skip for now'",
+    "Mobile header: stop the '30-second tour' button wrapping (whitespace-nowrap, or an icon-only button below sm)",
+    "Optional: add GET /api/health; warn when an imported link looks like a listing page; clean up the 'I fixed this one.' label punctuation"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 778 lines; split it into routers (submissions, viva, onboarding, public)",
+    "Reviews run as in-process asyncio tasks under uvicorn --reload. Any file save (even adding a test file under backend/tests) restarts the server and kills reviews in flight. The startup hook marks them failed ('Server restarted during review'), which is OK, but a production deploy or restart mid-review will also fail users' reviews.",
+    "EMERGENT_LLM_KEY and GITHUB_TOKEN are not in backend/.env; they reach the process through the platform env (emergent-env-exec). Make sure they are set as deployment secrets for production.",
+    "ensure_plain swallows LLM errors silently (returns s), so findings can show without plain text when the LLM fails; consider showing a fallback built from title/explanation/fix"
+  ],
+  "updated_files": ["/app/backend/tests/test_iter6_final_flow_config.py"],
+  "success_rate": {"backend": "100% (15/15 pytest + all API steps of the flow)", "frontend": "95% (all requested flows pass; 1 stale-state bug with resume-lesson-cta, minor design issues)"},
+  "timings": {"ticket_signin": "7.4s", "first_review": "22.2s", "inspector_load": "1.1s", "viva_why_grading": "2.3s each", "rerun_review": "18.3s", "cached_lesson": "0.2s", "uncached_topic_lesson": "12.4s", "event_link_import": "3.1s", "event_poster_import": "3.0s", "demo_load": "4.1s"},
+  "test_credentials": "See /app/memory/test_credentials.md. New users this round: final1+clerk_test@example.com (onboarded with Python/FastAPI/SQL; submissions f4717aa9058c (viva passed 21/25, 73.6) and re-run 9b0cd5786d47 (77.8, verified); lessons auth/Cricket/quick done and 'Docker volumes' skipped) and judge6+clerk_test@example.com (demo loaded, sub 417073c6e666).",
+  "seed_data_creation": "Created and then deleted the TEST_ FastAPI Hack Night event bd2a1ab1f6. The submissions and lesson progress for final1 and judge6 were left in place as test-user data (no delete endpoint). No seed or production data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Real LLM worked in iteration 6: first review 22s, re-run 18s, about 2.3s per viva grade. Run `pytest tests/test_iter6_final_flow_config.py -n 0` (it uses final1's subs f4717aa9058c and 9b0cd5786d47). Not tested: a re-run where the viva was NOT passed (should show viva pending); it needs another full LLM review. Shared lesson key 79929a91df2fa369d6a6. Note: writing files under /app/backend triggers a uvicorn reload, so do not edit backend files while a review is running."
+}

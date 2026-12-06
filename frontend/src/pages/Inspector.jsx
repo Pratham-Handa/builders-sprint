@@ -51,7 +51,7 @@ function Problem({ f, index, total, onPrev, onNext, vivaTo, onFixed }) {
       <h2 data-testid="problem-title" className="mt-3 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{f.title}</h2>
       <label data-testid="fixed-toggle" className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl border-2 border-ink bg-white p-3 text-sm font-semibold hover:bg-sun-soft">
         <input data-testid="fixed-checkbox" type="checkbox" className="h-5 w-5 accent-black" checked={!!f.fixed} onChange={(e) => onFixed(f, e.target.checked)} />
-        I fixed this one{f.fixed && <span className="font-normal text-navy-500">. Re-run the review to confirm it.</span>}
+        <span>I fixed this one{f.fixed && <span className="font-normal text-navy-500"> (re-run the review to confirm it)</span>}</span>
       </label>
       <section className="mt-5"><SectionLabel>What's wrong</SectionLabel><p data-testid="problem-text" className="mt-1.5 text-[17px] leading-relaxed">{clean(f.problem)}</p></section>
       <section className="mt-5 rounded-xl border-2 border-dashed border-ink/30 bg-sun-soft p-4"><SectionLabel>Why it matters</SectionLabel><p data-testid="problem-why" className="mt-1.5 leading-relaxed">{clean(f.why_it_matters)}</p></section>

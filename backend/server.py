@@ -43,6 +43,10 @@ INDEXES = {
     "profiles": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True), IndexModel([("handle", ASCENDING)], name="handle", unique=True)],
     "submissions": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
                     IndexModel([("owner_repo", ASCENDING)], name="owner_repo")],
+    "events": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("owner_id", ASCENDING)], name="owner")],
+    "event_attendees": [IndexModel([("event_id", ASCENDING), ("user_id", ASCENDING)], name="event_user", unique=True), IndexModel([("user_id", ASCENDING)], name="user")],
+    "lessons": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
+    "lesson_progress": [IndexModel([("user_id", ASCENDING), ("key", ASCENDING)], name="user_key", unique=True)],
     "github_cache": [IndexModel([("username", ASCENDING)], name="username", unique=True)],
 }
 
@@ -399,9 +403,12 @@ async def process_submission(sid):
             fetched = await asyncio.to_thread(fetch_repo, sub["owner"], sub["repo"], sub.get("branch"))
             await set_stage(sid, "parsing")
             S = parse_structure(sub["owner"], sub["repo"], fetched)
+            same = await db.submissions.find_one({"id": sub.get("rerun_of"), "user_id": sub["user_id"], "owner_repo": sub["owner_repo"], "contract_id": sub["contract_id"], "sha": S["sha"], "status": "done"}, {"_id": 0, "checks": 1, "findings": 1, "gate": 1}) if sub.get("rerun_of") else None
+            if same:
+                return S, same["checks"], same["findings"], same["gate"], True
             checks, findings, gate = await run_pipeline(fetched["files"], S, contract, p.get("spark"), lambda st: set_stage(sid, st))
-            return S, checks, findings, gate
-        S, checks, findings, gate = await asyncio.wait_for(work(), 180)
+            return S, checks, findings, gate, False
+        S, checks, findings, gate, unchanged = await asyncio.wait_for(work(), 180)
         await set_stage(sid, "scoring")
         gate.update(verified=sum(f["verified"] for f in findings), unverified=sum(not f["verified"] for f in findings))
         prev = await db.submissions.find_one({"id": sub.get("rerun_of"), "user_id": sub["user_id"], "owner_repo": sub["owner_repo"], "contract_id": sub["contract_id"]}, {"_id": 0, "viva": 1, "hint_penalty": 1}) if sub.get("rerun_of") else None
@@ -423,7 +430,7 @@ async def process_submission(sid):
         await db.submissions.update_one({"id": sid}, {"$set": {
             "status": "done", "stage": "done", "sha": S["sha"], "structure": summary, "checks": checks, "findings": findings, "gate": gate,
             "viva": viva, "score": score, "hint_penalty": hint_pen, "skill_evidence": evidence_from_structure(S), "owner_matches_profile": mismatch,
-            "seen_from_other_account": dup, "finished_at": now()}})
+            "seen_from_other_account": dup, "unchanged": unchanged, "finished_at": now()}})
     except RepoError as e:
         await db.submissions.update_one({"id": sid}, {"$set": {"status": "failed", "error": str(e)}})
     except asyncio.TimeoutError:
@@ -481,7 +488,7 @@ async def decorate(s, uid):
     if s.get("rerun_of") and s.get("status") == "done":
         prev = await db.submissions.find_one({"id": s["rerun_of"], "user_id": uid, "status": "done"}, {"_id": 0})
         if prev:
-            out["rerun"] = compare_runs(prev, s)
+            out["rerun"] = {**compare_runs(prev, s), "unchanged": bool(s.get("unchanged"))}
     return out
 
 
@@ -513,6 +520,12 @@ async def ensure_plain(s):
 async def get_submission(sid: str, plain: bool = False, p: dict = Depends(get_profile)):
     s = await load_sub(sid, p["user_id"])
     return await decorate(await ensure_plain(s) if plain else s, p["user_id"])
+
+
+@api.get("/health")
+async def health():
+    await db.command("ping")
+    return {"ok": True}
 
 
 @api.post("/submissions/{sid}/findings/{fid}/fixed")

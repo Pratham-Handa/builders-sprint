@@ -35,7 +35,7 @@ export default function Shell({ children }) {
               ))}
             </nav>
           </div>
-          <div className="flex items-center gap-3"><TourStart className="btn-ghost hidden !px-3 !py-1.5 text-sm md:inline-flex" /><EventBell /><UserButton /></div>
+          <div className="flex items-center gap-3"><TourStart className="btn-ghost hidden whitespace-nowrap !px-3 !py-1.5 text-sm md:inline-flex" /><EventBell /><UserButton /></div>
         </div>
         <nav className="flex gap-1 overflow-x-auto border-t border-navy-100 px-3 py-1 sm:hidden">
           {links.map((l) => (

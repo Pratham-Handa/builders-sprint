@@ -31,7 +31,7 @@ export default function EventNew() {
   const addSkill = () => { const v = skill.trim(); if (v && !d.skills.includes(v) && d.skills.length < 8) set("skills", [...d.skills, v]); setSkill(""); };
   const run = async (fn) => {
     setBusy(true);
-    try { setDraft(await fn()); toast.success("Read it. Check the details below, then publish."); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+    try { const r = await fn(); setDraft(r); if (r.is_listing) toast.warning("This looks like a list of many events. Open one event and paste that link instead."); else toast.success("Read it. Check the details below, then publish."); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const fromLink = () => run(() => api.post("/events/import/link", { url: link.trim() }));
   const fromImage = (f) => {

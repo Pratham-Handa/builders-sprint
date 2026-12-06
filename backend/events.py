@@ -18,7 +18,7 @@ from pipeline import normalize_skill
 
 EXTRACT_SYSTEM = """You extract tech event details for a student community board. Return JSON with keys:
 title (string), description (string, max 400 chars, plain text), starts_at (string like '2026-12-20 10:00 IST' or '' if unknown),
-location (string, 'Online' if virtual, '' if unknown), skills (array of up to 6 programming/tech skills an attendee would use or learn, e.g. 'Python','React','Docker'). Never invent facts not in the source."""
+location (string, 'Online' if virtual, '' if unknown), is_listing (boolean, true if the page lists MANY events instead of describing one), skills (array of up to 6 programming/tech skills an attendee would use or learn, e.g. 'Python','React','Docker'). Never invent facts not in the source."""
 
 
 class EventIn(BaseModel):
@@ -77,34 +77,45 @@ def clean_draft(j, source, url=""):
             seen.add(n.lower())
             skills.append(n)
     return {"title": str(j.get("title") or "")[:140], "description": str(j.get("description") or "")[:800], "starts_at": str(j.get("starts_at") or "")[:60],
-            "location": str(j.get("location") or "")[:140], "url": url, "skills": skills[:8], "source": source}
+            "location": str(j.get("location") or "")[:140], "is_listing": bool(j.get("is_listing")), "url": url, "skills": skills[:8], "source": source}
 
 
 def make_router(db, get_profile, optional_uid, now):
     r = APIRouter(prefix="/api/events")
 
+    async def verified_skills_map(uids):
+        out = {u: set() for u in uids}
+        async for s in db.submissions.find({"user_id": {"$in": list(uids)}, "status": "done", "score.verified": True}, {"_id": 0, "user_id": 1, "skill_evidence": 1}):
+            out[s["user_id"]] |= {normalize_skill(k).lower() for k in (s.get("skill_evidence") or {})}
+        return out
+
     async def verified_skills(uid):
-        out = set()
-        subs = await db.submissions.find({"user_id": uid, "status": "done", "score.verified": True}, {"_id": 0, "skill_evidence": 1}).to_list(50)
-        for s in subs:
-            out |= {normalize_skill(k).lower() for k in (s.get("skill_evidence") or {})}
+        return (await verified_skills_map([uid]))[uid]
+
+    async def shape_many(evs, uid=None):
+        ids = [e["id"] for e in evs]
+        att = await db.event_attendees.find({"event_id": {"$in": ids}}, {"_id": 0}).to_list(5000)
+        uids = {a["user_id"] for a in att}
+        profs = {pr["user_id"]: pr async for pr in db.profiles.find({"user_id": {"$in": list(uids)}, "public": True}, {"_id": 0, "user_id": 1, "name": 1, "handle": 1, "university": 1})}
+        vmap = await verified_skills_map(list(profs))
+        out = []
+        for e in evs:
+            mine_att = [a for a in att if a["event_id"] == e["id"]]
+            want = {normalize_skill(x).lower() for x in e.get("skills", [])}
+            verified = []
+            for a in mine_att:
+                prof = profs.get(a["user_id"])
+                matched = want & vmap.get(a["user_id"], set()) if prof else set()
+                if matched:
+                    verified.append({"name": prof["name"], "handle": prof["handle"], "university": prof.get("university"), "matched_skills": [x for x in e["skills"] if normalize_skill(x).lower() in matched]})
+            row = {k: e.get(k) for k in ("id", "title", "description", "starts_at", "location", "url", "skills", "source", "status", "organizer", "sample")}
+            row.update({"attending_count": len(mine_att), "verified_attendees": verified, "i_am_attending": any(a["user_id"] == uid for a in mine_att) if uid else False,
+                        "mine": bool(uid and uid == e.get("owner_id"))})
+            out.append(row)
         return out
 
     async def shape(e, uid=None, full=False):
-        att = await db.event_attendees.find({"event_id": e["id"]}, {"_id": 0}).to_list(500)
-        want = {normalize_skill(s).lower() for s in e.get("skills", [])}
-        verified = []
-        for a in att:
-            prof = await db.profiles.find_one({"user_id": a["user_id"]}, {"_id": 0, "name": 1, "handle": 1, "public": 1, "university": 1})
-            if not prof or not prof.get("public"):
-                continue
-            matched = sorted(want & await verified_skills(a["user_id"]))
-            if matched:
-                verified.append({"name": prof["name"], "handle": prof["handle"], "university": prof.get("university"), "matched_skills": [s for s in e["skills"] if normalize_skill(s).lower() in matched]})
-        out = {k: e.get(k) for k in ("id", "title", "description", "starts_at", "location", "url", "skills", "source", "status", "organizer", "sample")}
-        out.update({"attending_count": len(att), "verified_attendees": verified, "i_am_attending": any(a["user_id"] == uid for a in att) if uid else False,
-                    "mine": bool(uid and uid == e.get("owner_id"))})
-        return out
+        return (await shape_many([e], uid))[0]
 
     @r.post("/import/link")
     async def import_link(body: LinkIn, p: dict = Depends(get_profile)):
@@ -139,6 +150,7 @@ def make_router(db, get_profile, optional_uid, now):
         eid = uuid.uuid4().hex[:10]
         d = clean_draft(body.model_dump(), body.source, body.url.strip())
         d["title"] = body.title.strip()
+        d.pop("is_listing", None)
         doc = {**d, "id": eid, "owner_id": p["user_id"], "organizer": p["name"], "status": "published", "created_at": now()}
         await db.events.insert_one(doc)
         return {"id": eid}
@@ -151,6 +163,7 @@ def make_router(db, get_profile, optional_uid, now):
         d = clean_draft(body.model_dump(), e["source"], body.url.strip())
         d["title"] = body.title.strip()
         d.pop("source")
+        d.pop("is_listing", None)
         await db.events.update_one({"id": eid}, {"$set": d})
         return {"id": eid}
 
@@ -171,7 +184,7 @@ def make_router(db, get_profile, optional_uid, now):
         seen = {x["event_id"] async for x in db.event_seen.find({"user_id": p["user_id"]}, {"_id": 0, "event_id": 1})}
         going = {x["event_id"] async for x in db.event_attendees.find({"user_id": p["user_id"]}, {"_id": 0, "event_id": 1})}
         items = []
-        for e in await db.events.find({"status": "published", "owner_id": {"$ne": p["user_id"]}}, {"_id": 0}).to_list(200):
+        for e in await db.events.find({"status": "published", "owner_id": {"$ne": p["user_id"]}}, {"_id": 0, "id": 1, "title": 1, "starts_at": 1, "skills": 1}).to_list(200):
             m = re.search(r"(\d{4})-(\d{2})-(\d{2})", e.get("starts_at") or "")
             days = None
             if m:
@@ -190,14 +203,16 @@ def make_router(db, get_profile, optional_uid, now):
 
     @r.post("/for-me/read")
     async def read_all(p: dict = Depends(get_profile)):
-        for i in (await for_me(p))["items"]:
-            await db.event_seen.update_one({"user_id": p["user_id"], "event_id": i["id"]}, {"$setOnInsert": {"at": now()}}, upsert=True)
+        from pymongo import UpdateOne
+        ops = [UpdateOne({"user_id": p["user_id"], "event_id": i["id"]}, {"$setOnInsert": {"at": now()}}, upsert=True) for i in (await for_me(p))["items"]]
+        if ops:
+            await db.event_seen.bulk_write(ops)
         return {"ok": True}
 
     @r.get("/mine")
     async def mine(p: dict = Depends(get_profile)):
         evs = await db.events.find({"owner_id": p["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(100)
-        return [await shape(e, p["user_id"]) for e in evs]
+        return await shape_many(evs, p["user_id"])
 
     @r.post("/{eid}/status")
     async def set_status(eid: str, body: StatusIn, p: dict = Depends(get_profile)):
@@ -209,7 +224,7 @@ def make_router(db, get_profile, optional_uid, now):
     @r.get("")
     async def listing(uid: Optional[str] = Depends(optional_uid)):
         evs = await db.events.find({"status": "published"}, {"_id": 0}).sort("created_at", -1).to_list(100)
-        return [await shape(e, uid) for e in evs]
+        return await shape_many(evs, uid)
 
     @r.get("/{eid}")
     async def one(eid: str, uid: Optional[str] = Depends(optional_uid)):

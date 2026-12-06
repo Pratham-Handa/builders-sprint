@@ -2,11 +2,12 @@
 import html
 import io
 import re
+from pathlib import Path
 
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_DIR = "/usr/share/fonts/truetype/liberation/"
+FONT_DIR = str(Path(__file__).parent / "fonts") + "/"
 MASCOT_URL = "https://customer-assets-4nw71qhi.emergentagent.net/job_builders-sprint-1--2pr1ghmu/artifacts/6d4cbc4977d51b68_sunburst-mascot-scanning-1024px.png"
 INK, SUN, SIGNAL, PAPER = (18, 18, 18), (249, 207, 23), (16, 185, 129), (255, 254, 250)
 _mascot = {}
