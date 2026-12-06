@@ -88,3 +88,9 @@ frontend/node_modules/.cache/default-development/6.pack
 
 memory/ctok.py
 frontend/node_modules/.cache/default-development/10.pack
+.env
+.env.*
+*.env
+credentials.json
+*.key
+.credentials
