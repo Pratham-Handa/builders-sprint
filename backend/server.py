@@ -404,13 +404,15 @@ async def process_submission(sid):
         S, checks, findings, gate = await asyncio.wait_for(work(), 180)
         await set_stage(sid, "scoring")
         gate.update(verified=sum(f["verified"] for f in findings), unverified=sum(not f["verified"] for f in findings))
-        prev = await db.submissions.find_one({"id": sub.get("rerun_of"), "user_id": sub["user_id"]}, {"_id": 0, "viva": 1}) if sub.get("rerun_of") else None
+        prev = await db.submissions.find_one({"id": sub.get("rerun_of"), "user_id": sub["user_id"], "owner_repo": sub["owner_repo"], "contract_id": sub["contract_id"]}, {"_id": 0, "viva": 1, "hint_penalty": 1}) if sub.get("rerun_of") else None
+        hint_pen = 0
         if prev and (prev.get("viva") or {}).get("passed"):
             viva = prev["viva"]
+            hint_pen = prev.get("hint_penalty", 0)
         else:
             v = build_viva(findings, S)
             viva = {**v, **viva_state(v["questions"])}
-        score = compute_score(checks, findings, viva, 0)
+        score = compute_score(checks, findings, viva, hint_pen)
         summary = {"routes": len(S["routes"]), "models": len(S["models"]), "functions": len(S["functions"]), "tests": len(S["tests"]),
                    "languages": S["languages"], "files": len(S["files"]), "total_files": S["total_files"], "sampled": S["sampled"],
                    "route_list": [f"{r['method']} {r['path']}" for r in S["routes"][:12]]}
@@ -420,7 +422,7 @@ async def process_submission(sid):
         dup = await db.submissions.count_documents({"owner_repo": sub["owner_repo"], "user_id": {"$ne": sub["user_id"]}, "status": "done"}) > 0
         await db.submissions.update_one({"id": sid}, {"$set": {
             "status": "done", "stage": "done", "sha": S["sha"], "structure": summary, "checks": checks, "findings": findings, "gate": gate,
-            "viva": viva, "score": score, "skill_evidence": evidence_from_structure(S), "owner_matches_profile": mismatch,
+            "viva": viva, "score": score, "hint_penalty": hint_pen, "skill_evidence": evidence_from_structure(S), "owner_matches_profile": mismatch,
             "seen_from_other_account": dup, "finished_at": now()}})
     except RepoError as e:
         await db.submissions.update_one({"id": sid}, {"$set": {"status": "failed", "error": str(e)}})
@@ -449,9 +451,11 @@ async def submit(body: SubmitIn, p: dict = Depends(get_profile)):
            "branch": branch, "owner_repo": f"{owner}/{repo}".lower(), "status": "running", "stage": "queued", "stage_log": [], "created_at": now(),
            "baseline": aggregate(subs)["total"], "hint_penalty": 0, "findings": [], "checks": []}
     if body.rerun_of:
-        prev = await db.submissions.find_one({"id": body.rerun_of, "user_id": p["user_id"], "status": "done"}, {"_id": 0, "id": 1})
+        prev = await db.submissions.find_one({"id": body.rerun_of, "user_id": p["user_id"], "status": "done"}, {"_id": 0, "id": 1, "owner_repo": 1, "contract_id": 1})
         if not prev:
             raise HTTPException(404, "The review you are re-running was not found.")
+        if prev["owner_repo"] != doc["owner_repo"] or prev["contract_id"] != body.contract_id:
+            raise HTTPException(400, "A re-run must use the same repo and milestone as the review it follows.")
         doc["rerun_of"] = prev["id"]
     await db.submissions.insert_one(dict(doc))
     t = asyncio.create_task(process_submission(sid))
@@ -518,7 +522,7 @@ async def mark_fixed(sid: str, fid: str, body: FixedIn, p: dict = Depends(get_pr
     if not f:
         raise HTTPException(404, "Finding not found.")
     f["fixed"] = body.fixed
-    await db.submissions.update_one({"id": sid}, {"$set": {"findings": s["findings"]}})
+    await db.submissions.update_one({"id": sid, "findings.id": fid}, {"$set": {"findings.$.fixed": body.fixed}})
     return {"fixed": body.fixed, "ticked": sum(1 for x in s["findings"] if x.get("fixed")), "total": len(s["findings"])}
 
 

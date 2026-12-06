@@ -33,7 +33,7 @@ export default function Score() {
         <p className="mt-1 font-mono text-xs text-navy-500">{s.owner}/{s.repo}{s.sha ? ` @ ${s.sha.slice(0, 7)}` : ""}</p>
       </div>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1.2fr_1fr]">
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[1.2fr_1fr]">
         <section className="rise rounded-2xl border-2 border-ink bg-white p-6 sm:p-8" style={{ animationDelay: "80ms" }}>
           <div className="flex flex-wrap items-end gap-3">
             <Mono data-testid="score-total" className="pop text-7xl font-semibold leading-none tracking-tight sm:text-8xl">{h.total}</Mono>

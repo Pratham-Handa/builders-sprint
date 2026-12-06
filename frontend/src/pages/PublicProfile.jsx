@@ -35,7 +35,7 @@ export default function PublicProfile() {
         <div className="mt-8 grid gap-8 md:grid-cols-[1fr_1.2fr]">
           <section className="space-y-4 rounded-2xl border-2 border-ink bg-white p-6">
             <SectionLabel>Pillars (verified only)</SectionLabel>
-            {Object.keys(PILLAR_LABELS).map((k) => <PillarBar key={k} id={`pub-${k}`} label={`${PILLAR_LABELS[k]}${PILLAR_META[k].tag === "Add-on" ? " (add-on)" : ""}`} points={scaled(k, p.pillars[k])} max={PILLAR_META[k].max} verified />)}
+            {["structure", "viva", "hygiene", "production"].map((k) => <PillarBar key={k} id={`pub-${k}`} label={`${PILLAR_LABELS[k]}${PILLAR_META[k].tag === "Add-on" ? " (add-on)" : ""}`} points={scaled(k, p.pillars[k])} max={PILLAR_META[k].max} verified />)}
           </section>
           <section className="rounded-2xl border-2 border-ink bg-white p-6">
             <SectionLabel>Verified milestones</SectionLabel>

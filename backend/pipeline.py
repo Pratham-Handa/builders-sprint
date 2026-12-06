@@ -191,7 +191,7 @@ def next_unlock(sub):
         return None
     sc, cands = sub["score"], []
     if not sc["verified"]:
-        potential = (sc["pillars"]["structure"] + PILLAR_MAX * 0.8) * PILLAR_SCALE["viva"] + sc.get("bonus", 0)
+        potential = (sc["pillars"]["structure"] + PILLAR_MAX * 0.8) * PILLAR_SCALE["structure"] + sc.get("bonus", 0)
         gain = round(max(potential - sc["total"], 0), 1)
         cands.append({"points": gain, "title": "Pass the viva", "detail": "Answer 5 short approach questions about your project map. This unlocks the verified score and lifts the 60-point cap.", "action": "viva"})
     for c in sub["checks"]:

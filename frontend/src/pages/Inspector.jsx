@@ -127,7 +127,7 @@ export default function Inspector() {
   const ticked = s.findings.filter((x) => x.fixed).length;
   const setFixed = async (fnd, val) => {
     setS((cur) => ({ ...cur, findings: cur.findings.map((x) => (x.id === fnd.id ? { ...x, fixed: val } : x)) }));
-    try { await api.post(`/submissions/${id}/findings/${fnd.id}/fixed`, { fixed: val }); } catch (e) { toast.error(errMsg(e)); }
+    try { await api.post(`/submissions/${id}/findings/${fnd.id}/fixed`, { fixed: val }); } catch (e) { toast.error(errMsg(e)); setS((cur) => ({ ...cur, findings: cur.findings.map((x) => (x.id === fnd.id ? { ...x, fixed: !val } : x)) })); }
   };
   const rerun = async () => {
     try { const r = await api.post("/submissions", { contract_id: s.contract_id, repo_url: s.repo_url, rerun_of: id }); await reload(); nav(`/app/review/${r.id}`); }

@@ -15,7 +15,7 @@ export default function EventBell() {
   return (
     <Popover onOpenChange={onOpen}>
       <PopoverTrigger asChild>
-        <button data-testid="event-bell" aria-label="Event reminders" className="relative grid h-9 w-9 place-items-center rounded-lg border-2 border-ink bg-white hover:bg-sun-soft">
+        <button data-testid="event-bell" aria-label="Event reminders" className="relative grid h-9 w-9 shrink-0 place-items-center rounded-lg border-2 border-ink bg-white hover:bg-sun-soft">
           <Bell className="h-4 w-4" />
           {d.unread > 0 && <span data-testid="event-bell-count" className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-ink bg-sun px-1 text-[11px] font-bold">{d.unread}</span>}
         </button>

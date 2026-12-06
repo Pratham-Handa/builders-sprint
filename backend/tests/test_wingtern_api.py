@@ -175,7 +175,7 @@ def test_submit_409_and_complete():
     sc = s["score"]
     print("SCORE:", sc, "headline:", s["headline"], "next:", s["next_unlock"])
     assert sc["verified"] is False and sc["total"] <= 60
-    assert sc["capped"] == (sc["code_total"] > 60)
+    assert sc["capped"] == (sc["uncapped"] > 60)  # iter5: cap is on core+bonus (new scoring), not raw code_total
     assert len(s["viva"]["questions"]) >= 3
     S["sub"] = s
 

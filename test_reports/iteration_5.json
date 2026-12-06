@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 5: tested new Core/Add-on scoring, Fix Checklist + re-run comparison, Share a Lesson, and in-app Event Reminders, on both backend (24 new pytest tests, all passing, plus the iter3/iter4 regression suites, 18/18 passing) and UI (Playwright as lens1, rr1, rem1 and org3). Every feature works end to end. I could NOT do a real GitHub review or re-run: the Emergent LLM proxy returned 502 BadGateway for every model (claude-haiku-5-5, claude-sonnet-4-5, gpt-4o-mini) for the whole session, so every submission failed with 'All reviewers failed to respond'. This is an outside outage, not an app bug. To cover the re-run without the LLM, I inserted a fake re-run submission (rerun_of = a demo copy) for test user rr1, then deleted it. The decorate() rerun payload and the Score rerun-card both work. The viva carry-over inside process_submission was NOT exercised live. One HIGH integrity bug was found: rerun_of is not checked against the earlier run's repo or contract, so a passed viva can be carried over to an unrelated repo.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/submissions (rerun_of) + process_submission viva carry-over", "issue": "server.py:451-455 only checks that rerun_of is the user's own finished submission. It does not check that repo_url (owner_repo) and contract_id match. process_submission (server.py:407-409) then copies prev.viva whenever it was passed. Result: a user who passed the viva on repo A can POST {repo_url: B, contract_id: c2, rerun_of: A} and get a VERIFIED score on repo B without any viva. That breaks the rule 'verified only from passing the viva'. Reproduced: a re-run with a different repo and contract (c2 vs the demo's contract) was accepted with 200 and rerun_of was stored. The carry-over did not run only because the LLM was down.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "process_submission (re-run)", "issue": "server.py:412 calls compute_score(..., hint_penalty=0) even when the previous viva is carried over, and the new doc has hint_penalty 0. Hint points the student spent on that viva are dropped on every re-run, which can inflate the score by up to 8."},
+      {"endpoint": "POST /api/submissions/{sid}/findings/{fid}/fixed", "issue": "server.py:514-522 reads the whole findings array, changes it and writes it back. Two quick ticks can overwrite each other (lost update). Use a positional update: update_one({id, 'findings.id': fid}, {$set: {'findings.$.fixed': val}})."},
+      {"endpoint": "LLM (llm.py)", "issue": "Outside issue: every model call returned 502 BadGateway from the Emergent proxy during this session. Reviews fail with 'All reviewers failed to respond'. Check the key budget or proxy status, then retry the real re-run."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Inspector fix tick", "issue": "Inspector.jsx:128-130 updates the checkbox state immediately but does not revert it if the API call fails. Only a toast is shown, so the checkbox and the server can disagree.", "affected_selectors": ["[data-testid=fixed-checkbox]"]}
+    ],
+    "design_issues": [
+      {"screen": "Mobile 390px app header (Shell)", "issues": ["There is no horizontal overflow (scrollWidth 390), but the header is cramped. '30-second tour' wraps onto 2 lines and touches the logo. The bell button is squeezed to about 29px wide instead of 36px, so it looks narrow. Add shrink-0 to the bell and avatar, and hide the tour label (or show only its icon) below the sm breakpoint."]},
+      {"screen": "Score page with re-run card (desktop)", "issues": ["The big score card on the left stretches to the height of the right column (pillars, rerun-card, next-unlock), leaving a large empty white area. Use items-start or self-start on the grid."]},
+      {"screen": "/p/demo-student pillars", "issues": ["Pillars are listed as Structure, Hygiene (add-on), Production (add-on), Viva. The two Core pillars are not grouped together like they are on the Score page. Put Viva next to Structure."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter5_scoring_rerun_share_events.py", "/app/backend/tests/iter5_sim_rerun.py", "/app/backend/tests/iter5_setup.py", "/app/backend/tests/iter5_rerun_helper.py", "/app/test_reports/pytest/iter5.xml"],
+  "action_items": [
+    "HIGH: in submit() with rerun_of, require prev.owner_repo == the new owner_repo and prev.contract_id == body.contract_id (return 400 or 409 otherwise). Also check this in process_submission before carrying the viva over.",
+    "Carry prev.hint_penalty over into the re-run's hint_penalty and compute_score when the viva is reused.",
+    "Use an atomic positional $set in mark_fixed. Revert the optimistic checkbox in Inspector if the request fails.",
+    "Mobile header: add shrink-0 to the bell and avatar, and shrink or hide the '30-second tour' label on small screens.",
+    "Once the LLM proxy is healthy, do ONE real review and ONE re-run of the same repo to confirm the viva carry-over and the rerun payload on real data."
+  ],
+  "critical_code_review_comments": [
+    "server.py:451-455 + 407-409: the rerun_of ownership check is missing a repo/contract match, so the verified status can be carried over to an unrelated repo (see the HIGH issue).",
+    "server.py:412: hint_penalty is reset to 0 on re-run even though the old viva, where the hints were used, is reused.",
+    "server.py:514-522: read-modify-write of the whole findings array (race condition).",
+    "server.py:477-480: decorate() runs one extra find_one plus compare_runs on every GET of a re-run submission. Fine for now; could be cached on the doc when the run finishes.",
+    "pipeline.py:194: next_unlock uses PILLAR_SCALE['viva'] for the structure term. It has the same value (1.4) so the result is correct, but it reads as a mistake."
+  ],
+  "updated_files": ["/app/backend/tests/test_wingtern_api.py (line 178 was stale under the new formula: capped is now based on uncapped instead of code_total)", "/app/backend/tests/test_iter5_scoring_rerun_share_events.py (new)", "/app/backend/tests/iter5_setup.py, iter5_rerun_helper.py, iter5_sim_rerun.py (helpers)"],
+  "success_rate": {"backend": "100% of the 24 new tests and 18/18 iter3/iter4 regression tests; 1 HIGH logic bug found by code review and API probe; real re-run blocked by the LLM outage", "frontend": "100% of the flows tested (score, inspector, checklist, rerun-card, bell, mission events, share lesson, shared lesson public page, public profile, events, viva, learn, mobile); 3 minor design issues"},
+  "seed_data_creation": "Onboarded test users rem1, org3 and rr1 (+clerk_test@example.com), with spark 'TEST_spark idea'. org3 and rr1 had demo copies loaded via /api/demo/load. Events created by tests were deleted in teardown. Synthetic re-run, demo copies and failed submissions (ids testc6b3c256, 14d7a1b4fee9, d30691f9e014, 3f54a2578c76, acac7b6c80ce, 8fdf0c22a436) were deleted by id. On lens1's demo sub 440becdd25d2 finding f1 was ticked and then unticked through the API, so it ends unticked.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `pytest tests/test_iter5_scoring_rerun_share_events.py -n 0` (xdist is on by default in pytest.ini). Today's date is 2026-12-06, so sample-meetup has days_until 14. lens1 shows 84.3 total, 59.1/70 core and +25.2/30 bonus. rem1 is unverified (bell-empty-unverified). org3 already marked its events as read. Still to do: a real review plus a re-run once the LLM proxy works (the proxy returned 502 for every model); then confirm viva carry-over and that a re-run with a different repo is rejected after the fix. iter5_sim_rerun.py can insert a synthetic re-run for UI checks (delete it afterwards with `python3 tests/iter5_sim_rerun.py delete <id>`).",
+  "rca of the issue": "Viva carry-over: submit() treats rerun_of as just an ownership pointer, and process_submission reuses prev.viva whenever it passed, without checking that it was the same repo or contract. Reproduction: as rr1, POST /api/submissions {contract_id:'c2', repo_url:'https://github.com/testdrivenio/fastapi-crud-async', rerun_of:<passed demo sub on tiangolo/full-stack-fastapi-template>} returned 200 and stored rerun_of. With the LLM up, the new review would be scored as verified using the old viva. Fix: check owner_repo and contract_id in submit() and again in process_submission."
+}

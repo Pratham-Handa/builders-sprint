@@ -50,6 +50,13 @@ Primary: CS/IT/BCA/MCA/B.Tech students prepping for SDE-1 internships/placements
 - Mobile pass: event import tabs labelled; Learn/Lesson/Events/Inspector checked at 390px.
 - Tested by testing agent: /app/test_reports/iteration_3.json and iteration_4.json (all passing).
 
+## Implemented (2026-12-06, round 6)
+- Scoring v2: Core out of 70 = (Structure + Viva raw) x1.4, add-on bonus up to +30 = (Hygiene + Production raw) x0.6; unverified still capped at 60; verified only via the viva. `compute_score` in pipeline.py, `PILLAR_SCALE` in contracts.py, UI helpers `PILLAR_META`/`scaled` in ui.jsx. Old submissions migrated at startup.
+- Fix checklist: tick "I fixed this one" per problem (`POST /submissions/:id/findings/:fid/fixed`), "Re-run my review" (`POST /submissions` with `rerun_of`, same repo + milestone only, passed viva and hint penalty carried over). Score page shows rerun-card (prev -> new, gone / still there / new). `compare_runs` in pipeline.py.
+- Share a lesson: after "Mark as done", card PNG with drawn diagram (`/api/learn/public/:key/card.png`), LinkedIn / WhatsApp / image / copy link, OG share page and public `/l/:key` page.
+- Event reminders (in-app only): header bell + Mission card for upcoming events matching verified skills (`/api/events/for-me`, `/for-me/read`).
+- Tested: /app/test_reports/iteration_5.json (all features pass). NOT verified live: real GitHub review + re-run and the viva carry-over, because the Emergent LLM key started returning authentication errors / 502 during this session.
+
 ## Roadmap decided with user
 1. Core (done above). 2. Wingtern Lens: DONE (video explainers not built). 3. Events: DONE (round 4).
 
