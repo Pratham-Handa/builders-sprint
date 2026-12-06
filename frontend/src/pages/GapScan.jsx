@@ -63,6 +63,7 @@ export default function GapScan() {
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5 text-[11px] ${s.cls}`}><s.icon className="h-3 w-3" />{s.label}</span>
                   </div>
                   <p className="mt-2 break-words font-mono text-xs text-navy-500">{r.detail}</p>
+                  {r.status === "unproven" && <Link data-testid={`gap-learn-${r.skill.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`} to={`/app/learn/lesson?${new URLSearchParams({ concept: r.skill, interest: "Everyday life", depth: "quick" })}`} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold underline">Learn this first</Link>}
                 </li>
               );
             })}

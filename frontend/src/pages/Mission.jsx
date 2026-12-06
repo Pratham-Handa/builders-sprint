@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, Loader2, Lock, CheckCircle2, CircleDashed, Github } from "lucide-react";
+import { ArrowRight, Loader2, Lock, CheckCircle2, CircleDashed, Github, GraduationCap } from "lucide-react";
 import { Mascot } from "@/components/wt/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,6 +80,15 @@ export default function Mission() {
               <p className="mt-3 text-sm"><Link className="font-semibold underline" to={`/app/review/${data.running_submission_id}`}>A review is running. Watch it.</Link></p>
             )}
           </form>
+
+          <div data-testid="learn-strip" className="rise flex flex-wrap items-center gap-4 rounded-2xl border-2 border-dashed border-ink bg-sun-soft p-4" style={{ animationDelay: "110ms" }}>
+            <Mascot className="h-14 w-14 shrink-0" />
+            <p className="min-w-[14rem] flex-1 text-sm"><b>{data.profile.learn ? "Stuck on a concept?" : "Want a quick lesson before you build?"}</b> I can explain it through something you enjoy. Skip any time, your spot is saved.</p>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            {data.lessons_open?.[0] && <Link data-testid="resume-lesson-cta" to={`/app/learn/lesson?${new URLSearchParams({ concept: data.lessons_open[0].concept, interest: data.lessons_open[0].interest, depth: data.lessons_open[0].depth })}`} className="btn-sun !py-2 text-sm">Pick up: {data.lessons_open[0].title}</Link>}
+            <Link data-testid="learn-strip-cta" to="/app/learn" className="btn-ghost !py-2 text-sm"><GraduationCap className="h-4 w-4" />{data.lessons_open?.length ? "All lessons" : "Learn first"}</Link>
+            </div>
+          </div>
 
           <section className="rise card-ink bg-white p-6" style={{ animationDelay: "140ms" }}>
             <div className="flex items-center justify-between">

@@ -7,15 +7,18 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Logo, SectionLabel, Mono, Mascot } from "@/components/wt/ui";
+import { BookOpen, Hammer, Lightbulb, ScanSearch, GraduationCap } from "lucide-react";
 import { useAppData } from "@/lib/appdata";
 import { errMsg } from "@/lib/api";
 
-const STEPS = ["Privacy", "Resume", "GitHub", "Why"];
+const STEPS = ["Privacy", "Resume", "GitHub", "Goal", "Why"];
 const SAYS = [
   "Quick privacy check. Two ticks and we're in.",
   "Tell me what your resume claims. I'll check it against code.",
   "Show me your GitHub. I read public repos only.",
+  "Tell me what you're here for. I'll shape things around it.",
   "Last one. Build whatever you like.",
+  "What would you like to do first?",
 ];
 
 function Consent({ onDone }) {
@@ -204,6 +207,63 @@ function GithubStep({ onDone }) {
   );
 }
 
+const INTENTS = [
+  ["learn", "Learn new concepts", "Short lessons on the building blocks, one at a time.", BookOpen],
+  ["understand", "Understand them deeply", "Why things work, where the shortcuts break, and the trade-offs.", Lightbulb],
+  ["build", "Build something that stands out", "Skip the theory. Ship a project recruiters remember.", Hammer],
+];
+const CHIPS = ["Cricket", "Bollywood", "Mumbai local trains", "Street food", "Gaming", "Anime", "Kirana store", "Music"];
+
+function Goal({ onDone }) {
+  const { api } = useAppData();
+  const [intent, setIntent] = useState("");
+  const [picks, setPicks] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const toggle = (c) => setPicks((p) => p.includes(c) ? p.filter((x) => x !== c) : p.length < 3 ? [...p, c] : p);
+  const go = async () => {
+    setBusy(true);
+    try { await api.put("/learn/prefs", { intent, interests: picks }); onDone(); }
+    catch (e) { toast.error(errMsg(e)); setBusy(false); }
+  };
+  return (
+    <div data-testid="goal-step" className="space-y-5">
+      <div>
+        <h1 className="font-display text-4xl font-black tracking-tight">What are you here for?</h1>
+        <p className="mt-2 text-navy-500">Pick the one that fits today. You can change it later.</p>
+      </div>
+      <div className="grid gap-3">
+        {INTENTS.map(([k, t, d, I]) => (
+          <button key={k} data-testid={`intent-${k}`} onClick={() => setIntent(k)} className={`card-ink card-lift flex items-start gap-4 p-4 text-left ${intent === k ? "bg-sun" : "bg-white"}`}>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-white"><I className="h-5 w-5" /></span>
+            <span><b className="block text-lg">{t}</b><span className="text-sm text-ink/70">{d}</span></span>
+          </button>
+        ))}
+      </div>
+      <div>
+        <p className="text-sm font-semibold">What do you enjoy? <span className="font-normal text-navy-500">(pick up to 3, I'll explain things through them)</span></p>
+        <div className="mt-2 flex flex-wrap gap-2">{CHIPS.map((c) => <button key={c} data-testid={`goal-chip-${c.toLowerCase().replace(/\W+/g, "-")}`} onClick={() => toggle(c)} className={`rounded-full border-2 border-ink px-3 py-1 text-sm font-semibold ${picks.includes(c) ? "bg-sun" : "bg-white hover:bg-sun-soft"}`}>{c}</button>)}</div>
+      </div>
+      <Button data-testid="goal-continue-btn" disabled={!intent || busy} onClick={go}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Continue <ArrowRight className="h-4 w-4" /></Button>
+    </div>
+  );
+}
+
+function First() {
+  const nav = useNavigate();
+  return (
+    <div data-testid="first-step" className="space-y-5">
+      <div>
+        <h1 className="font-display text-4xl font-black tracking-tight">What would you like to do first?</h1>
+        <p className="mt-2 text-navy-500">Neither choice locks anything. You can do the other one whenever you like.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button data-testid="first-learn-btn" onClick={() => nav("/app/learn")} className="card-ink card-lift bg-sun p-5 text-left"><GraduationCap className="h-6 w-6" /><b className="mt-3 block font-display text-xl">Teach me a concept</b><span className="text-sm">A short lesson through something you enjoy.</span></button>
+        <button data-testid="first-scan-btn" onClick={() => nav("/app/gap")} className="card-ink card-lift bg-white p-5 text-left"><ScanSearch className="h-6 w-6" /><b className="mt-3 block font-display text-xl">Scan my repo now</b><span className="text-sm">See what your resume proves, then submit a repo.</span></button>
+      </div>
+    </div>
+  );
+}
+
 const IDEAS = ["Local train crowd reporter", "Tiffin subscription tracker", "Society maintenance desk", "Kirana stock ledger", "Campus lost and found"];
 
 function Why({ onDone }) {
@@ -246,7 +306,7 @@ export default function Onboarding() {
   const nav = useNavigate();
   const p = data.profile;
   const [step, setStep] = useState(p.consent ? (p.degree ? 2 : 1) : 0);
-  useEffect(() => { if (p.onboarded && step < 3) nav("/app", { replace: true }); }, []); // eslint-disable-line
+  useEffect(() => { if (p.onboarded && step < 5) nav("/app", { replace: true }); }, []); // eslint-disable-line
   const next = async (to) => { await reload(); if (to) nav(to); else setStep((s) => s + 1); };
   return (
     <div className="min-h-screen bg-[#FFFEFA] font-body text-ink">
@@ -265,7 +325,9 @@ export default function Onboarding() {
             {step === 0 && <Consent onDone={() => next()} />}
             {step === 1 && <Resume onDone={() => next()} />}
             {step === 2 && <GithubStep onDone={() => next()} />}
-            {step === 3 && <Why onDone={() => next("/app/gap")} />}
+            {step === 3 && <Goal onDone={() => next()} />}
+            {step === 4 && <Why onDone={() => next()} />}
+            {step === 5 && <First />}
           </div>
         </div>
         <aside className="hidden lg:block">

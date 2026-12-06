@@ -15,6 +15,11 @@ import Inspector from "@/pages/Inspector";
 import Viva from "@/pages/Viva";
 import ProfileSettings from "@/pages/ProfileSettings";
 import PublicProfile from "@/pages/PublicProfile";
+import Learn from "@/pages/Learn";
+import Lesson from "@/pages/Lesson";
+import Events from "@/pages/Events";
+import EventDetail from "@/pages/EventDetail";
+import EventNew from "@/pages/EventNew";
 
 function Gate() {
   const { data, error } = useAppData();
@@ -45,6 +50,8 @@ function App() {
             <Route path="/sign-in/*" element={<AuthPage mode="in" />} />
             <Route path="/sign-up/*" element={<AuthPage mode="up" />} />
             <Route path="/p/:handle" element={<PublicProfile />} />
+            <Route path="/events" element={<Events />} />
+            <Route path="/events/:id" element={<EventDetail />} />
             <Route element={<PrivateLayout />}>
               <Route path="/onboarding" element={<Onboarding />} />
               <Route path="/app" element={<Mission />} />
@@ -54,6 +61,9 @@ function App() {
               <Route path="/app/inspect/:id" element={<Inspector />} />
               <Route path="/app/viva/:id" element={<Viva />} />
               <Route path="/app/profile" element={<ProfileSettings />} />
+              <Route path="/app/learn" element={<Learn />} />
+              <Route path="/app/learn/lesson" element={<Lesson />} />
+              <Route path="/app/events/new" element={<EventNew />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

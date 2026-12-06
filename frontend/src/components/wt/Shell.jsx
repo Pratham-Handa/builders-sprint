@@ -6,6 +6,8 @@ import { Tour, TourStart } from "@/components/wt/Tour";
 const links = [
   { to: "/app", label: "Mission", id: "nav-mission", end: true },
   { to: "/app/gap", label: "Reality Check", id: "nav-gap" },
+  { to: "/app/learn", label: "Learn", id: "nav-learn" },
+  { to: "/events", label: "Events", id: "nav-events" },
   { to: "/app/profile", label: "Verified Profile", id: "nav-profile" },
 ];
 

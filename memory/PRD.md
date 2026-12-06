@@ -36,8 +36,15 @@ Primary: CS/IT/BCA/MCA/B.Tech students prepping for SDE-1 internships/placements
 - Judge Mode: 30-second guided tour over the sample student (score, inspector, viva, profile) via `?tour=N&sid=` coach card; entry points on onboarding, Mission, header and landing.
 - GitHub Connect + auto-review bot: deferred until the user creates a GitHub OAuth App (client ID/secret). Decided: Connect GitHub AFTER sign-in (not a sign-in replacement); bot re-runs the review on push and shows it in Wingtern only.
 
+## Implemented (2026-12-06, round 4: mascot learning, events, landing)
+- Onboarding: new "Goal" step (learn / understand deeply / build something that stands out + up to 3 interests) and a final "What would you like to do first?" mascot screen (Teach me a concept | Scan my repo now). Neither blocks the other. Prefs saved by `PUT /api/learn/prefs`.
+- Mascot-led lessons (no chatbot UI): `/app/learn` (interest chips, quick/deep, suggestions from viva gaps + unproven resume skills, building-block grid, free topic, Saved lessons) and `/app/learn/lesson` (plain words, analogy, where it fits, where it breaks, Mermaid diagram, quick check). Backend `backend/learn.py`; lessons cached in `lessons` by concept+interest+depth (repeat = 0 AI cost, ~0.25s). Progress in `lesson_progress` (saved/skipped/done). Skip returns to Mission, which shows "Pick up: <lesson>". Entry points: nav "Learn", Mission strip, Reality Check "Learn this first", Viva Replay "Explain it my way".
+- Events: `backend/events.py`, pages `/events`, `/events/:id` (public), `/app/events/new`. Organiser imports by link (SSRF-guarded fetch + AI extract), poster image (read once, not stored) or form; edits before publish. Attend toggle. Verified attendees = public profile + verified submission whose skill_evidence matches event skills. Seeded sample event `sample-meetup` with the demo student.
+- Landing: lesson preview, events section, "Why not ChatGPT/Claude/Gemini" table, on-the-ground section, built-with-Emergent section, final CTA.
+- Verified by curl + Playwright screenshots (no testing agent, per user preference). Not covered: event edit after publishing (delete only), mobile pass of Learn/Events pages.
+
 ## Roadmap decided with user
-1. Core (done above). 2. Wingtern Lens (interest-based analogy learning, Mermaid diagrams, optional cached video; skip/rollback before Build). 3. Events (organisers import Luma/other events by URL/image/manual; show attendees who passed related vivas).
+1. Core (done above). 2. Wingtern Lens: DONE (video explainers not built). 3. Events: DONE (round 4).
 
 ## Backlog
 - P0: set `GITHUB_TOKEN` (5000/h) for reliable GitHub profile scans/repo picker on demo day (backend already reads it).

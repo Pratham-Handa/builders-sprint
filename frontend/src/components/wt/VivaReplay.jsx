@@ -1,4 +1,6 @@
-import { Lightbulb, SkipForward, RotateCcw, BookOpen, Search } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Lightbulb, SkipForward, RotateCcw, BookOpen, Search, Sparkles } from "lucide-react";
+import { useAppData } from "@/lib/appdata";
 import { Mono, SectionLabel } from "@/components/wt/ui";
 
 const STUDY = {
@@ -20,6 +22,8 @@ const STUDY = {
 const pts = (g) => Math.round(g.score * 50) / 10;
 
 export function VivaReplay({ viva }) {
+  const { data } = useAppData();
+  const interest = data.profile.learn?.interests?.[0] || "Everyday life";
   const qs = viva.questions;
   const blockLabel = (id) => viva.map.find((b) => b.id === id)?.label;
   const study = [];
@@ -27,7 +31,7 @@ export function VivaReplay({ viva }) {
     if (!q.grade || q.grade.score >= 0.8) return;
     const key = q.kind === "block" ? q.answer_block : "why";
     const [title, text, search] = STUDY[key] || STUDY.why;
-    if (!study.some((s) => s.title === title)) study.push({ title, text, search, from: q.id, extra: q.kind === "why" ? q.grade.missing_concept : "" });
+    if (!study.some((s) => s.title === title)) study.push({ key, title, text, search, from: q.id, extra: q.kind === "why" ? q.grade.missing_concept : "" });
   });
   return (
     <section data-testid="viva-replay" className="mt-6 rounded-2xl border-2 border-ink bg-white p-5">
@@ -59,6 +63,7 @@ export function VivaReplay({ viva }) {
                 <p className="font-semibold">{s.title}</p>
                 <p className="mt-1 text-sm text-navy-700">{s.text}</p>
                 {s.extra && <p className="mt-1 text-xs text-navy-500">{s.extra}</p>}
+                <Link data-testid={`study-learn-${s.key}`} to={`/app/learn/lesson?${new URLSearchParams({ concept: ["why", "source"].includes(s.key) ? s.title : s.key, interest, depth: "quick" })}`} className="mt-2 mr-3 inline-flex items-center gap-1 text-xs font-semibold underline"><Sparkles className="h-3 w-3" />Explain it my way</Link>
                 <a href={`https://www.google.com/search?q=${encodeURIComponent(s.search)}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold underline"><Search className="h-3 w-3" />Search this topic</a>
               </li>
             ))}

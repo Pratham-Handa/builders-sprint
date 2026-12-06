@@ -27,6 +27,8 @@ from analyzer import RepoError, fetch_repo, parse_repo_url, parse_structure  # n
 from clerk_auth import clerk_router, require_user  # noqa: E402
 from contracts import CONTRACT_BY_ID, CONTRACTS, INTERNSHIP_BENCHMARK, PILLAR_LABELS, SPARKS, UNVERIFIED_CAP, VIVA_PASS  # noqa: E402
 from llm import llm_json, llm_text  # noqa: E402
+import events as events_mod  # noqa: E402
+import learn as learn_mod  # noqa: E402
 from share import render_card, share_html  # noqa: E402
 from viva import apply_block_pick, build_viva, eliminated, finalize, grade_why, public_viva, reset_viva, skip as skip_question  # noqa: E402
 from pipeline import (aggregate, compute_score, evidence_from_structure,  # noqa: E402
@@ -325,9 +327,10 @@ async def overview(p: dict = Depends(get_profile)):
         contracts.append({"id": c["id"], "title": c["title"], "stack": c["stack"], "summary": c["summary"], "checks": [{"id": k["id"], "text": k["text"], "pillar": k["pillar"]} for k in c["checks"]],
                           "state": state, "best_total": best["score"]["total"] if best else None, "best_submission": best["id"] if best else None})
     latest = done[-1] if done else None
+    lessons_open = await db.lesson_progress.find({"user_id": p["user_id"], "state": {"$ne": "done"}}, {"_id": 0, "user_id": 0}).sort("updated_at", -1).to_list(3)
     running = next((s for s in reversed(subs) if s["status"] == "running"), None)
     return {
-        "profile": p, "active_contract": act, "contracts": contracts, "headline": aggregate(subs), "verified_headline": aggregate(subs, True),
+        "profile": p, "lessons_open": lessons_open, "active_contract": act, "contracts": contracts, "headline": aggregate(subs), "verified_headline": aggregate(subs, True),
         "benchmark": INTERNSHIP_BENCHMARK, "unverified_cap": UNVERIFIED_CAP,
         "next_unlock": next_unlock(latest), "latest_submission_id": latest["id"] if latest else None,
         "running_submission_id": running["id"] if running else None,
@@ -661,6 +664,14 @@ async def seed_demo():
     await db.submissions.replace_one({"id": "demo-seed-sub"}, demo_submission(DEMO_UID, "demo-seed-sub"), upsert=True)
 
 
+async def seed_demo_event():
+    await db.events.update_one({"id": "sample-meetup"}, {"$set": {
+        "id": "sample-meetup", "owner_id": "demo-organizer", "organizer": "Sample Campus Club", "sample": True, "status": "published", "source": "form",
+        "title": "Backend Basics Night (sample event)", "description": "A relaxed evening on building and defending a small FastAPI service. Sample event so you can see how verified attendees appear.",
+        "starts_at": "2026-12-20 17:00 IST", "location": "Online", "url": "", "skills": ["Python", "FastAPI", "Docker"], "created_at": now()}}, upsert=True)
+    await db.event_attendees.update_one({"event_id": "sample-meetup", "user_id": DEMO_UID}, {"$setOnInsert": {"at": now()}}, upsert=True)
+
+
 @api.post("/demo/load")
 async def demo_load(p: dict = Depends(get_profile)):
     existing = await db.submissions.find_one({"user_id": p["user_id"], "demo": True}, {"_id": 0, "id": 1})
@@ -676,7 +687,16 @@ async def demo_load(p: dict = Depends(get_profile)):
     return {"id": sid}
 
 
+def optional_uid(request: Request):
+    try:
+        return require_user(request)["user_id"]
+    except HTTPException:
+        return None
+
+
 app.include_router(api)
+app.include_router(learn_mod.make_router(db, get_profile, now))
+app.include_router(events_mod.make_router(db, get_profile, optional_uid, now))
 app.include_router(clerk_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','), allow_methods=["*"], allow_headers=["*"])
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -685,6 +705,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 @app.on_event("startup")
 async def startup():
     await seed_demo()
+    await seed_demo_event()
     app.state.index_task = asyncio.create_task(ensure_indexes())
     await db.submissions.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Server restarted during review. Please resubmit."}})
 

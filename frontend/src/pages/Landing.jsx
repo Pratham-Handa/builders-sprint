@@ -1,6 +1,6 @@
 import { Link, Navigate } from "react-router-dom";
 import { Show } from "@clerk/react";
-import { ArrowRight, GitBranch, ScanSearch, ShieldCheck, MessageSquareQuote } from "lucide-react";
+import { ArrowRight, GitBranch, ScanSearch, ShieldCheck, MessageSquareQuote, GraduationCap, CalendarCheck, Check, X as XIcon, Rocket } from "lucide-react";
 import { Logo, Mono, SectionLabel, PillarBar, Mascot } from "@/components/wt/ui";
 
 const steps = [
@@ -8,6 +8,21 @@ const steps = [
   { icon: ScanSearch, t: "Code is parsed, then reviewed", d: "Files, routes and models are parsed first. Three AI reviewers only see what the parser found." },
   { icon: MessageSquareQuote, t: "Every finding names a line", d: "File, line, confidence. Below the confidence bar it is labelled unverified, never asserted as fact." },
   { icon: ShieldCheck, t: "Defend it in a viva", d: "Answer questions about your own code. Passing unlocks the verified score. Pasting someone else's repo stops working." },
+];
+
+const compare = [
+  ["Reads your real repo and names file and line", true, "Only what you paste into the chat"],
+  ["Labels weak findings UNVERIFIED instead of guessing", true, "Sounds sure either way"],
+  ["Makes you defend the code, so the score means understanding", true, "Anyone can paste an answer"],
+  ["Remembers your gaps and turns them into your next lesson", true, "Starts fresh in every chat"],
+  ["Gives a link a recruiter or organiser can check", true, "A chat log nobody can verify"],
+];
+
+const ground = [
+  ["Placement season is opaque.", "Most students do not know how far they are from the bar until rejections arrive. Wingtern shows the number early, with the evidence."],
+  ["Resumes all look the same.", "Every resume says Python and React. A verified line of code, defended in a viva, is the part that stands out."],
+  ["Good mentors are rare.", "Not every college has seniors who review code. The mascot reviews it and explains the gap in plain words."],
+  ["Textbook examples do not stick.", "Concepts are explained through cricket, Bollywood, local trains or whatever you enjoy, and we tell you where the comparison fails."],
 ];
 
 const limits = [
@@ -25,6 +40,7 @@ export default function Landing() {
         <header className="mx-auto flex h-20 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Logo onSun />
           <div className="flex items-center gap-2">
+            <Link to="/events" data-testid="landing-nav-events" className="hidden rounded-lg px-3 py-2 text-sm font-semibold hover:bg-ink/10 sm:block">Events</Link>
             <Link to="/sign-in" data-testid="landing-signin-link" className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-ink/10">Sign in</Link>
             <Link to="/sign-up" data-testid="landing-header-cta" className="btn-ghost !py-2 text-sm">Get started</Link>
           </div>
@@ -94,6 +110,74 @@ export default function Landing() {
         </div>
       </section>
 
+
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div className="grid items-center gap-8 lg:grid-cols-2">
+          <div>
+            <SectionLabel>Learn without leaving your progress</SectionLabel>
+            <h2 className="mt-3 font-display text-4xl font-extrabold tracking-tight">A mascot that teaches, then gets out of the way.</h2>
+            <p className="mt-4 text-lg leading-relaxed text-navy-500">The mascot asks what you want to do first: learn a concept or scan your repo. Lessons use your own interests as analogies, say where the analogy fits and where it breaks, and come with a diagram and a quick check. Skip any lesson and it waits in your saved list. Repeat lessons open instantly.</p>
+            <ul className="mt-5 space-y-2 text-[15px]">
+              {["Explained through cricket, Bollywood, trains, gaming or your own interest", "Honest about where the comparison stops working", "Suggested from your Reality Check and viva gaps"].map((t) => <li key={t} className="flex gap-2"><GraduationCap className="mt-0.5 h-5 w-5 shrink-0" />{t}</li>)}
+            </ul>
+          </div>
+          <div className="card-ink bg-sun-soft p-6 shadow-[6px_6px_0_#121212]" data-testid="landing-lesson-preview">
+            <SectionLabel>Authentication vs authorization, via cricket</SectionLabel>
+            <p className="mt-3 text-[15px]">The gate checks your ticket and ID: that is <b>authentication</b>. The steward checks whether your pass allows the dressing room: that is <b>authorization</b>.</p>
+            <p className="mt-3 flex gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0" />Two separate checks, both needed.</p>
+            <p className="mt-2 flex gap-2 text-sm"><XIcon className="mt-0.5 h-4 w-4 shrink-0" />Breaks: a stadium checks you once. A web app re-checks on every request.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-y-2 border-ink bg-sun/40">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <SectionLabel>Events</SectionLabel>
+            <h2 className="mt-3 font-display text-4xl font-extrabold tracking-tight">Organisers add an event. Verified students show up on it.</h2>
+            <p className="mt-4 text-lg leading-relaxed text-ink/80">Paste an event link, drop the poster or fill a short form. Wingtern fills in the details, you edit them, and the page lists attendees whose verified code matches the skills the event needs.</p>
+            <Link to="/events" data-testid="landing-events-link" className="btn-ghost mt-6"><CalendarCheck className="h-4 w-4" />Browse events</Link>
+          </div>
+          <div className="card-ink bg-white p-5">
+            {["Link, poster image or form", "You review and edit before publishing", "Verified attendees get a badge with matching skills"].map((t, i) => <p key={t} className="flex items-center gap-3 border-b border-dashed border-ink/20 py-3 last:border-0"><Mono className="grid h-7 w-7 place-items-center rounded-md border-2 border-ink bg-sun text-sm font-bold">{i + 1}</Mono>{t}</p>)}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6" data-testid="landing-compare">
+        <SectionLabel>Why not just ChatGPT, Claude or Gemini?</SectionLabel>
+        <h2 className="mt-3 max-w-3xl font-display text-4xl font-extrabold tracking-tight">Use them to learn. Use Wingtern to prove what you learned.</h2>
+        <p className="mt-3 max-w-2xl text-navy-500">General assistants are excellent tutors. They cannot vouch for you, because nobody can check a chat. Wingtern is built for the part after learning.</p>
+        <div className="mt-8 overflow-x-auto rounded-2xl border-2 border-ink bg-white">
+          <table className="w-full min-w-[560px] text-left text-[15px]">
+            <thead><tr className="border-b-2 border-ink bg-sun"><th className="p-4 font-display">What you need</th><th className="p-4 font-display">Wingtern</th><th className="p-4 font-display">A general AI chat</th></tr></thead>
+            <tbody>{compare.map(([a, , c]) => <tr key={a} className="border-b border-ink/15 last:border-0"><td className="p-4 font-medium">{a}</td><td className="p-4"><Check className="h-5 w-5 rounded-full bg-signal p-0.5" aria-label="Yes" /></td><td className="p-4 text-navy-500">{c}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="border-y-2 border-ink bg-navy-50">
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+          <SectionLabel>Why it matters on the ground</SectionLabel>
+          <h2 className="mt-3 max-w-2xl font-display text-4xl font-extrabold tracking-tight">Built for students who do not have a placement cell to lean on.</h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            {ground.map(([t, d]) => <div key={t} className="card-ink bg-white p-5"><p className="font-display text-lg font-bold">{t}</p><p className="mt-1 text-[15px] text-navy-500">{d}</p></div>)}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6" data-testid="landing-emergent">
+        <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
+          <div>
+            <SectionLabel>How it was built</SectionLabel>
+            <h2 className="mt-3 font-display text-4xl font-extrabold tracking-tight">Built in conversation with Emergent.</h2>
+          </div>
+          <ul className="space-y-3 text-[15px]">
+            {["Described in plain language, shipped as a working React, FastAPI and MongoDB app.", "Sign-in is Emergent-managed: Google and email, no auth code to maintain.", "AI reviewers, viva grading, lessons and poster reading run on one managed AI key.", "Every change is previewed live, then published with one click."].map((t) => <li key={t} className="flex gap-3 rounded-xl border-2 border-ink bg-white p-4"><Rocket className="mt-0.5 h-5 w-5 shrink-0" />{t}</li>)}
+          </ul>
+        </div>
+      </section>
+
       <section className="border-y-2 border-ink bg-navy-50">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
           <div>
@@ -105,6 +189,16 @@ export default function Landing() {
               <li key={l} className="flex gap-3 rounded-xl border-2 border-ink bg-white p-4 text-[15px]"><span className="mt-2 h-2 w-2 shrink-0 bg-sun ring-2 ring-ink" />{l}</li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      <section className="border-t-2 border-ink bg-sun">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-6">
+          <h2 className="max-w-xl font-display text-3xl font-black tracking-tight">Find out where you stand. Takes about a minute.</h2>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/sign-up" data-testid="landing-final-cta" className="btn-sun !bg-ink !text-white !shadow-[4px_4px_0_#fff]">Get started <ArrowRight className="h-4 w-4" /></Link>
+            <Link to="/p/demo-student" className="btn-ghost">See the judge sample</Link>
+          </div>
         </div>
       </section>
 

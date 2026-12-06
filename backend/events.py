@@ -1,0 +1,184 @@
+import asyncio
+import base64
+import html as htmllib
+import ipaddress
+import json
+import re
+import socket
+import uuid
+from typing import List, Optional
+from urllib.parse import urlparse
+
+import requests
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
+
+from llm import llm_json
+from pipeline import normalize_skill
+
+EXTRACT_SYSTEM = """You extract tech event details for a student community board. Return JSON with keys:
+title (string), description (string, max 400 chars, plain text), starts_at (string like '2026-12-20 10:00 IST' or '' if unknown),
+location (string, 'Online' if virtual, '' if unknown), skills (array of up to 6 programming/tech skills an attendee would use or learn, e.g. 'Python','React','Docker'). Never invent facts not in the source."""
+
+
+class EventIn(BaseModel):
+    title: str = Field(min_length=3, max_length=140)
+    description: str = Field(default="", max_length=800)
+    starts_at: str = Field(default="", max_length=60)
+    location: str = Field(default="", max_length=140)
+    url: str = Field(default="", max_length=400)
+    skills: List[str] = Field(default=[], max_length=8)
+    source: str = Field(default="form", pattern="^(form|link|image)$")
+
+
+class LinkIn(BaseModel):
+    url: str = Field(min_length=8, max_length=400)
+
+
+def safe_fetch(url):
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise HTTPException(400, "Paste a full link starting with https://")
+    for info in socket.getaddrinfo(u.hostname, None):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise HTTPException(400, "That link cannot be read.")
+    r = requests.get(url, timeout=12, headers={"User-Agent": "Mozilla/5.0 (compatible; WingternBot/1.0)"}, stream=True, allow_redirects=True)
+    raw = r.raw.read(600_000, decode_content=True)
+    if r.status_code >= 400:
+        raise HTTPException(422, "That page did not open. Try the poster image or the form instead.")
+    return raw.decode(r.encoding or "utf-8", errors="ignore")
+
+
+def page_digest(doc):
+    bits = []
+    for m in re.findall(r'<meta[^>]+(?:property|name)=["\'](?:og:title|og:description|description|twitter:title)["\'][^>]*content=["\']([^"\']*)', doc, flags=re.I):
+        bits.append(htmllib.unescape(m))
+    t = re.search(r"<title[^>]*>(.*?)</title>", doc, flags=re.I | re.S)
+    if t:
+        bits.append(htmllib.unescape(t.group(1)))
+    for m in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', doc, flags=re.I | re.S):
+        bits.append(m[:2500])
+    body = re.sub(r"<(script|style|noscript)[^>]*>.*?</\1>", " ", doc, flags=re.I | re.S)
+    body = htmllib.unescape(re.sub(r"<[^>]+>", " ", body))
+    bits.append(re.sub(r"\s+", " ", body)[:3500])
+    return "\n".join(bits)[:7000]
+
+
+def clean_draft(j, source, url=""):
+    skills, seen = [], set()
+    for s in (j.get("skills") or []):
+        n = normalize_skill(str(s))[:30]
+        if n and n.lower() not in seen:
+            seen.add(n.lower())
+            skills.append(n)
+    return {"title": str(j.get("title") or "")[:140], "description": str(j.get("description") or "")[:800], "starts_at": str(j.get("starts_at") or "")[:60],
+            "location": str(j.get("location") or "")[:140], "url": url, "skills": skills[:8], "source": source}
+
+
+def make_router(db, get_profile, optional_uid, now):
+    r = APIRouter(prefix="/api/events")
+
+    async def verified_skills(uid):
+        out = set()
+        subs = await db.submissions.find({"user_id": uid, "status": "done", "score.verified": True}, {"_id": 0, "skill_evidence": 1}).to_list(50)
+        for s in subs:
+            out |= {normalize_skill(k).lower() for k in (s.get("skill_evidence") or {})}
+        return out
+
+    async def shape(e, uid=None, full=False):
+        att = await db.event_attendees.find({"event_id": e["id"]}, {"_id": 0}).to_list(500)
+        want = {normalize_skill(s).lower() for s in e.get("skills", [])}
+        verified = []
+        for a in att:
+            prof = await db.profiles.find_one({"user_id": a["user_id"]}, {"_id": 0, "name": 1, "handle": 1, "public": 1, "university": 1})
+            if not prof or not prof.get("public"):
+                continue
+            matched = sorted(want & await verified_skills(a["user_id"]))
+            if matched:
+                verified.append({"name": prof["name"], "handle": prof["handle"], "university": prof.get("university"), "matched_skills": [s for s in e["skills"] if normalize_skill(s).lower() in matched]})
+        out = {k: e.get(k) for k in ("id", "title", "description", "starts_at", "location", "url", "skills", "source", "status", "organizer", "sample")}
+        out.update({"attending_count": len(att), "verified_attendees": verified, "i_am_attending": any(a["user_id"] == uid for a in att) if uid else False,
+                    "mine": bool(uid and uid == e.get("owner_id"))})
+        return out
+
+    @r.post("/import/link")
+    async def import_link(body: LinkIn, p: dict = Depends(get_profile)):
+        try:
+            doc = await asyncio.to_thread(safe_fetch, body.url.strip())
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(422, "Could not open that link. Try the poster image or the form instead.")
+        digest = page_digest(doc)
+        if len(digest) < 80:
+            raise HTTPException(422, "That page has no readable details (it may need a login). Try the poster image or the form.")
+        try:
+            j = await llm_json(EXTRACT_SYSTEM, f"Event page content:\n{digest}")
+        except Exception:
+            raise HTTPException(502, "Could not read the event right now. Try again or use the form.")
+        return clean_draft(j, "link", body.url.strip())
+
+    @r.post("/import/image")
+    async def import_image(file: UploadFile = File(...), p: dict = Depends(get_profile)):
+        data = await file.read()
+        if not data or len(data) > 5_000_000 or not (file.content_type or "").startswith("image/"):
+            raise HTTPException(400, "Upload a poster image (PNG, JPG or WEBP) under 5 MB.")
+        try:
+            j = await llm_json(EXTRACT_SYSTEM, "Read this event poster and extract the details.", images=[base64.b64encode(data).decode()])
+        except Exception:
+            raise HTTPException(502, "Could not read that poster right now. Try again or use the form.")
+        return clean_draft(j, "image")
+
+    @r.post("")
+    async def create(body: EventIn, p: dict = Depends(get_profile)):
+        eid = uuid.uuid4().hex[:10]
+        d = clean_draft(body.model_dump(), body.source, body.url.strip())
+        d["title"] = body.title.strip()
+        doc = {**d, "id": eid, "owner_id": p["user_id"], "organizer": p["name"], "status": "published", "created_at": now()}
+        await db.events.insert_one(doc)
+        return {"id": eid}
+
+    @r.put("/{eid}")
+    async def update(eid: str, body: EventIn, p: dict = Depends(get_profile)):
+        e = await db.events.find_one({"id": eid, "owner_id": p["user_id"]}, {"_id": 0})
+        if not e:
+            raise HTTPException(404, "Event not found.")
+        d = clean_draft(body.model_dump(), e["source"], body.url.strip())
+        d["title"] = body.title.strip()
+        d.pop("source")
+        await db.events.update_one({"id": eid}, {"$set": d})
+        return {"id": eid}
+
+    @r.delete("/{eid}")
+    async def remove(eid: str, p: dict = Depends(get_profile)):
+        res = await db.events.delete_one({"id": eid, "owner_id": p["user_id"]})
+        if not res.deleted_count:
+            raise HTTPException(404, "Event not found.")
+        await db.event_attendees.delete_many({"event_id": eid})
+        return {"ok": True}
+
+    @r.get("")
+    async def listing(uid: Optional[str] = Depends(optional_uid)):
+        evs = await db.events.find({"status": "published"}, {"_id": 0}).sort("created_at", -1).to_list(100)
+        return [await shape(e, uid) for e in evs]
+
+    @r.get("/{eid}")
+    async def one(eid: str, uid: Optional[str] = Depends(optional_uid)):
+        e = await db.events.find_one({"id": eid}, {"_id": 0})
+        if not e:
+            raise HTTPException(404, "Event not found.")
+        return await shape(e, uid, True)
+
+    @r.post("/{eid}/attend")
+    async def attend(eid: str, p: dict = Depends(get_profile)):
+        if not await db.events.find_one({"id": eid}, {"_id": 1}):
+            raise HTTPException(404, "Event not found.")
+        key = {"event_id": eid, "user_id": p["user_id"]}
+        if await db.event_attendees.find_one(key):
+            await db.event_attendees.delete_one(key)
+            return {"attending": False}
+        await db.event_attendees.insert_one({**key, "at": now()})
+        return {"attending": True}
+
+    return r
