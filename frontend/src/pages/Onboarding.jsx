@@ -23,6 +23,13 @@ function Consent({ onDone }) {
   const [age, setAge] = useState(false);
   const [priv, setPriv] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { reload } = useAppData();
+  const nav = useNavigate();
+  const demo = async () => {
+    setBusy(true);
+    try { const r = await api.post("/demo/load"); await reload(); nav(`/app/score/${r.id}`); }
+    catch (e) { toast.error(errMsg(e)); setBusy(false); }
+  };
   const go = async () => {
     setBusy(true);
     try { await api.post("/onboarding/consent", { age_confirmed: age, privacy_accepted: priv }); onDone(); }
@@ -51,6 +58,10 @@ function Consent({ onDone }) {
       <Button data-testid="consent-continue-btn" disabled={!(age && priv) || busy} onClick={go}>
         {busy && <Loader2 className="h-4 w-4 animate-spin" />}Continue
       </Button>
+      <div className="rounded-xl border-2 border-dashed border-ink/40 p-4">
+        <p className="text-sm text-navy-500">Just looking around? See the whole journey with a ready-made sample student: scored, defended and verified.</p>
+        <button data-testid="load-demo-btn" type="button" onClick={demo} disabled={busy} className="btn-ghost mt-3 !py-2 text-sm">Open the sample student <ArrowRight className="h-4 w-4" /></button>
+      </div>
     </div>
   );
 }

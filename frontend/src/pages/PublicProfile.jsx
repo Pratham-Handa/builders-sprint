@@ -17,6 +17,7 @@ export default function PublicProfile() {
     <div className="min-h-screen bg-[#FFFEFA] font-body text-ink">
       <header className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4"><Logo /><Link to="/sign-up" className="text-sm font-medium text-navy-500 hover:text-navy">Get your own</Link></header>
       <main className="mx-auto max-w-4xl px-4 pb-16">
+        {p.sample && <p data-testid="sample-profile-banner" className="mb-4 rounded-xl border-2 border-dashed border-ink bg-sun/30 px-4 py-2 text-sm font-medium">Sample student for demonstration. Sign up to get your own verified profile.</p>}
         <section className="grid-paper rounded-2xl border-2 border-ink bg-white p-6 sm:p-10">
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-signal px-3 py-1 text-xs font-bold text-ink"><ShieldCheck className="h-3.5 w-3.5" />Verified by code review and viva</span>
           <h1 data-testid="public-name" className="mt-4 font-display text-5xl font-black tracking-tight sm:text-6xl">{p.name}</h1>

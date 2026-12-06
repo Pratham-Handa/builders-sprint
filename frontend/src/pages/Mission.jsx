@@ -20,6 +20,12 @@ export default function Mission() {
   const h = data.headline;
   const repos = data.profile.github_evidence?.repos || [];
 
+  const demo = async () => {
+    setBusy(true);
+    try { const r = await api.post("/demo/load"); await reload(); nav(`/app/score/${r.id}`); }
+    catch (err) { toast.error(errMsg(err)); setBusy(false); }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -55,6 +61,9 @@ export default function Mission() {
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Run review
               </button>
             </div>
+            {repos.length === 0 && data.profile.github_username && (
+              <p data-testid="repo-picker-unavailable" className="mt-3 text-sm text-ink/80">Your repo list could not be loaded right now. Paste any public repo URL above and it works the same.</p>
+            )}
             {repos.length > 0 && (
               <div className="mt-4" data-testid="github-repo-picker">
                 <p className="text-xs font-semibold uppercase tracking-wider text-ink/70">Or pick from your GitHub</p>
@@ -124,6 +133,9 @@ export default function Mission() {
               </>
             ) : (
               <div className="mt-3 flex items-center gap-3"><Mascot className="h-20 w-20 shrink-0" /><p className="text-sm text-navy-500">No score yet. Submit your first repo and see exactly where you stand.</p></div>
+            )}
+            {!h.contracts_counted && (
+              <button data-testid="load-demo-btn" type="button" onClick={demo} disabled={busy} className="btn-ghost mt-4 w-full !py-2 text-sm">See a sample student's journey <ArrowRight className="h-4 w-4" /></button>
             )}
           </div>
           {data.next_unlock && (

@@ -138,3 +138,8 @@ body { font-size: 15.5px; line-height: 1.6; background: #FFFEFA; }
 .btn-ghost:hover { background: #F7F5EC; }
 ::selection { background: #F9CF17; color: #121212; }
 @media (prefers-reduced-motion: reduce) { .bob, .scan-line, .pulse-bar, .rise, .pop { animation: none; } }
+@keyframes tile-clear { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(.94); } }
+.tile-cleared { animation: tile-clear .5s ease both; opacity: .55; filter: saturate(.6); box-shadow: none !important; }
+@keyframes tile-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.tile-shake { animation: tile-shake .35s ease; }
+@media (prefers-reduced-motion: reduce) { .tile-cleared, .tile-shake { animation: none; } }

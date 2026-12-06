@@ -23,8 +23,15 @@ Primary: CS/IT/BCA/MCA/B.Tech students prepping for SDE-1 internships/placements
 - Rebrand to logo/mascot (yellow hero, outlined cards, hard-shadow buttons, pop/rise animations).
 - Fixed: first-request profile race, consent bypass via /api/spark, publish gating, inspector overflow, mobile layout.
 
+## Implemented (2026-12-06, round 2)
+- Viva rebuilt around approach, not code lines: repo is turned into a block map (Routes, Input Checks, Auth, Logic, Models, DB, Config, Errors, Tests, Deploy, Docs) shown as a zigzag flowchart of clickable tiles (`components/wt/VivaMap.jsx`, `backend/viva.py`). 5 questions: 3 "tap the block" (deterministic) + 2 "why did you choose this" (AI-graded leniently, tap-to-fill starter sentences). Each question 5 pts, hint -1.5, skip -5 (reveals answer), second block try worth 3, pass mark 15/25, 2 retakes after a fail. Cleared blocks fade out Tetris-style. Old-format vivas are lazily rebuilt if ungraded.
+- Reality Check list is now filterable cards (Proven / Needs proof / Can't check collapsed).
+- Sign-in panel overlay fixed (logo bg matched, mascot in flow); landing mascot spacing fixed.
+- Demo seed: `/p/demo-student` public sample profile (84.2 verified, seeded at startup from `backend/demo_seed.json`) + "Open the sample student" button on onboarding and Mission that copies a verified sample review into the user's account (`POST /api/demo/load`).
+- Mission shows a note when the GitHub repo list is unavailable (paste field always works).
+
 ## Backlog
-- P0: set `GITHUB_TOKEN` (5000/h) for reliable GitHub profile scans/repo picker on demo day.
+- P0: set `GITHUB_TOKEN` (5000/h) for reliable GitHub profile scans/repo picker on demo day (backend already reads it).
 - P1: Sign in with GitHub (OAuth app) + private repos + GitHub bot (auto review on push); atomic running-review lock.
 - P2 (Phase 2): HOD/TPO accounts, cohort invite codes, batch analytics, NAAC evidence PDF.
 - P3: commit-level history, more stacks/contracts, outbound practice links, recruiter search, calibrate weights/benchmark on real repos.

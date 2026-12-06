@@ -9,15 +9,18 @@ import { useAppData } from "@/lib/appdata";
 import { errMsg } from "@/lib/api";
 
 const ST = {
-  proven: { label: "Proven", icon: Check, cls: "bg-signal text-ink font-semibold" },
-  unproven: { label: "No evidence yet", icon: Minus, cls: "bg-sun text-ink font-semibold" },
-  not_checkable: { label: "Can't be verified from code", icon: HelpCircle, cls: "bg-navy-50 text-navy-500" },
+  proven: { label: "Proven", icon: Check, cls: "bg-signal text-ink font-bold" },
+  unproven: { label: "Needs proof", icon: Minus, cls: "bg-sun text-ink font-bold" },
+  not_checkable: { label: "Not code-checkable", icon: HelpCircle, cls: "bg-navy-50 text-navy-500" },
 };
+
+const TABS = [["all", "All"], ["proven", "Proven"], ["unproven", "Needs proof"], ["not_checkable", "Can't check"]];
 
 export default function GapScan() {
   const { api } = useAppData();
   const [g, setG] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("all");
   useEffect(() => { api.get("/gap").then(setG); }, [api]);
   const refresh = async () => {
     setBusy(true);
@@ -26,6 +29,8 @@ export default function GapScan() {
   };
   if (!g) return <Shell><p className="text-navy-500">Scanning...</p></Shell>;
   const proven = g.rows.filter((r) => r.status === "proven").length;
+  const quiet = g.rows.filter((r) => r.status === "not_checkable");
+  const cards = tab === "all" ? g.rows.filter((r) => r.status !== "not_checkable") : g.rows.filter((r) => r.status === tab);
   return (
     <Shell>
       <div className="rise">
@@ -38,27 +43,40 @@ export default function GapScan() {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
         <section>
-          <div className="overflow-hidden rounded-2xl border-2 border-ink bg-white">
-            <div className="grid grid-cols-[1fr_1fr] border-b border-navy-100 bg-navy-50 px-4 py-2.5"><SectionLabel>Resume claims</SectionLabel><SectionLabel>Code proves</SectionLabel></div>
-            <ul data-testid="gap-rows" className="divide-y divide-navy-100">
-              {g.rows.map((r) => {
-                const s = ST[r.status];
-                return (
-                  <li key={r.skill} data-testid={`gap-row-${r.skill.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`} className="grid grid-cols-1 gap-2 px-4 py-3.5 sm:grid-cols-[1fr_1fr]">
-                    <span className="font-medium">{r.skill}</span>
-                    <div>
-                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${s.cls}`}><s.icon className="h-3 w-3" />{s.label}</span>
-                      <p className="mt-1 break-all font-mono text-xs text-navy-500">{r.detail}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+          <div data-testid="gap-filters" className="flex flex-wrap gap-2">
+            {TABS.map(([k, label]) => {
+              const n = k === "all" ? g.rows.length : g.rows.filter((r) => r.status === k).length;
+              return (
+                <button key={k} data-testid={`gap-filter-${k}`} onClick={() => setTab(k)} className={`rounded-full border-2 border-ink px-3 py-1 text-sm font-semibold transition-colors ${tab === k ? "bg-sun" : "bg-white hover:bg-sun/30"}`}>
+                  {label} <Mono className="text-xs">{n}</Mono>
+                </button>
+              );
+            })}
           </div>
+          <ul data-testid="gap-rows" className="mt-4 grid gap-3 sm:grid-cols-2">
+            {cards.map((r) => {
+              const s = ST[r.status];
+              return (
+                <li key={r.skill} data-testid={`gap-row-${r.skill.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`} className={`flex min-w-0 flex-col justify-between rounded-xl border-2 border-ink bg-white p-4 shadow-[3px_3px_0_#121212] ${r.status === "proven" ? "border-l-[8px] border-l-signal" : r.status === "unproven" ? "border-l-[8px] border-l-sun" : ""}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 break-words font-display text-lg font-bold leading-tight">{r.skill}</span>
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5 text-[11px] ${s.cls}`}><s.icon className="h-3 w-3" />{s.label}</span>
+                  </div>
+                  <p className="mt-2 break-words font-mono text-xs text-navy-500">{r.detail}</p>
+                </li>
+              );
+            })}
+          </ul>
+          {tab === "all" && quiet.length > 0 && (
+            <div data-testid="gap-quiet" className="mt-5 rounded-xl border-2 border-dashed border-ink/40 p-4">
+              <SectionLabel>Can't be verified from code ({quiet.length})</SectionLabel>
+              <div className="mt-2 flex flex-wrap gap-2">{quiet.map((r) => <span key={r.skill} className="rounded-full bg-navy-50 px-3 py-1 text-sm text-navy-700">{r.skill}</span>)}</div>
+            </div>
+          )}
           {g.extras.length > 0 && (
             <div className="mt-6">
               <SectionLabel>Proven but not on your resume</SectionLabel>
-              <div className="mt-2 flex flex-wrap gap-2">{g.extras.map((x) => <span key={x.skill} className="rounded-full bg-signal/10 px-3 py-1 text-sm text-signal-dark">{x.skill}</span>)}</div>
+              <div className="mt-2 flex flex-wrap gap-2">{g.extras.map((x) => <span key={x.skill} className="rounded-full border-2 border-ink bg-signal/30 px-3 py-1 text-sm font-medium">{x.skill}</span>)}</div>
             </div>
           )}
         </section>

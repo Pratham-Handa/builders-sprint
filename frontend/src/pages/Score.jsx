@@ -71,7 +71,7 @@ export default function Score() {
           <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
         </Link>
         <Link data-testid="open-viva-btn" to={`/app/viva/${id}`} className="group card-lift flex items-center justify-between rounded-2xl border-2 border-ink bg-white p-6">
-          <div><p className="font-display text-lg font-semibold">{v ? "Viva passed" : "Defend your code in a viva"}</p><p className="mt-1 text-sm text-navy-500">{s.viva.questions.length} questions about your own code</p></div>
+          <div><p className="font-display text-lg font-semibold">{v ? "Viva passed" : "Defend your code in a viva"}</p><p className="mt-1 text-sm text-navy-500">{s.viva.questions.length} questions about the approach behind your code</p></div>
           <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
         </Link>
       </div>

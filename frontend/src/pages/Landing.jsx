@@ -43,13 +43,14 @@ export default function Landing() {
                 Get my honest score <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
               <Link to="/sign-in" className="btn-ghost">I already have an account</Link>
+              <Link to="/p/demo-student" data-testid="landing-sample-profile-link" className="text-sm font-semibold underline decoration-2 underline-offset-4">See a verified sample profile</Link>
             </div>
             <p className="mt-5 text-sm font-medium text-ink/70">For CS, IT, BCA and MCA students preparing for SDE-1 internships and placements.</p>
           </div>
 
           <div className="relative rise" style={{ animationDelay: "120ms" }}>
             <Mascot className="absolute -top-2 left-1/2 z-20 h-32 w-32 -translate-x-1/2 sm:h-36 sm:w-36" scanning />
-            <div data-testid="landing-sample-card" className="card-ink relative mt-28 bg-white p-6 shadow-[8px_8px_0_#121212]">
+            <div data-testid="landing-sample-card" className="card-ink relative mt-32 bg-white sm:mt-40 p-6 shadow-[8px_8px_0_#121212]">
               <div className="flex items-center justify-between">
                 <SectionLabel>Sample output</SectionLabel>
                 <span className="rounded-full bg-navy-50 px-2 py-0.5 font-mono text-[11px] text-navy-500">not a real student</span>

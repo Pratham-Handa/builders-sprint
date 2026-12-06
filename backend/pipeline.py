@@ -139,46 +139,6 @@ def compute_score(checks, findings, viva, hint_penalty):
     }
 
 
-def build_viva_questions(findings, S):
-    qs, used = [], set()
-    ranked = sorted(findings, key=lambda f: (not f["verified"], -f["confidence"]))
-    for rnd in (0, 1):
-        for f in ranked:
-            if len(qs) >= 5:
-                break
-            if rnd < len(f["questions"]):
-                qs.append({"id": f"q{len(qs) + 1}", "finding_id": f["id"], "question": f["questions"][rnd], "file": f["file"], "line": f["line_start"], "attempts": 0, "answer": None, "grade": None})
-        if len(qs) >= 3:
-            break
-    if len(qs) < 3 and S["routes"]:
-        r = S["routes"][0]
-        qs.append({"id": f"q{len(qs) + 1}", "finding_id": None, "question": f"Walk me through what happens, step by step, when a request hits {r['method']} {r['path'] or '/'}.", "file": r["file"], "line": r["line"], "attempts": 0, "answer": None, "grade": None})
-    if len(qs) < 3 and S["models"]:
-        m = S["models"][0]
-        qs.append({"id": f"q{len(qs) + 1}", "finding_id": None, "question": f"Why did you shape the {m['name']} model the way you did, and what would you change if the data grew 100x?", "file": m["file"], "line": m["line"], "attempts": 0, "answer": None, "grade": None})
-    return qs[:5]
-
-
-GRADE_SYSTEM = (
-    "You grade a student's spoken-style answer in a code viva. Grade CONCEPTUAL grasp of what the question asks about the shown code, "
-    "not keywords. Accept correct paraphrase, informal language and Hinglish. Penalise vague, generic, copy-pasted textbook answers that "
-    "ignore the specific code, and answers under 15 words. Output JSON: {\"score\":float 0..1,\"verdict\":\"solid|partial|weak\","
-    "\"feedback\":str (2 sentences, candid and kind),\"missing_concept\":str (the one idea to revisit, or empty)}"
-)
-
-
-async def grade_answer(question, finding, snippet_lines, answer):
-    code = "\n".join(f"{l['n']}| {l['text']}" for l in snippet_lines) if snippet_lines else "(no snippet)"
-    ctx = f"Related finding: {finding['title']}. {finding['explanation']}" if finding else ""
-    prompt = f"Question: {question['question']}\nCode ({question['file']}):\n{code}\n{ctx}\n\nStudent answer:\n{answer}"
-    try:
-        out = await llm_json(GRADE_SYSTEM, prompt)
-        score = max(0.0, min(1.0, float(out.get("score", 0))))
-        return {"score": round(score, 2), "verdict": out.get("verdict", "partial"), "feedback": str(out.get("feedback", "")), "missing_concept": str(out.get("missing_concept", ""))}
-    except Exception:
-        return None
-
-
 def viva_state(questions):
     graded = [q for q in questions if q.get("grade")]
     complete = len(graded) == len(questions) and bool(questions)
@@ -212,7 +172,7 @@ def next_unlock(sub):
     sc, cands = sub["score"], []
     if not sc["verified"]:
         gain = round((sc["code_total"] - min(sc["code_total"], UNVERIFIED_CAP)) + PILLAR_MAX * 0.8, 1)
-        cands.append({"points": gain, "title": "Pass the viva", "detail": "Answer the questions about your own code. This unlocks the verified score and lifts the 60-point cap.", "action": "viva"})
+        cands.append({"points": gain, "title": "Pass the viva", "detail": "Answer 5 short approach questions about your project map. This unlocks the verified score and lifts the 60-point cap.", "action": "viva"})
     for c in sub["checks"]:
         if c["status"] != "pass":
             pts = round(PILLAR_MAX * (1 - c["score"]) * c["weight"] / (sum(x["weight"] for x in sub["checks"] if x["pillar"] == c["pillar"]) or 1), 1)

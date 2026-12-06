@@ -221,32 +221,25 @@ def good_answer(q, findings):
 
 
 def test_viva_flow():
-    s = S["sub"]
-    qs = s["viva"]["questions"]
     sid = S["sid"]
-    q1 = qs[0]
-    assert post(f"/submissions/{sid}/viva/answer", {"question_id": q1["id"], "answer": "idk bro"}).status_code == 400
-    r = post(f"/submissions/{sid}/viva/answer", {"question_id": q1["id"], "answer": "bananas are yellow and the moon is cheese okay"})
-    assert r.status_code == 200, r.text
-    low = next(q for q in r.json()["viva"]["questions"] if q["id"] == q1["id"])["grade"]["score"]
-    print("NONSENSE SCORE:", low)
-    assert low < 0.4
-    scores = {}
+    v = get(f"/submissions/{sid}/viva").json()["viva"]
+    qs = v["questions"]
+    assert len(qs) == 5 and len(v["map"]) >= 4
+    assert all("answer_block" not in q and "hint" not in q for q in qs if q["status"] == "open")
+    blocks = [b["id"] for b in v["map"]]
     for q in qs:
-        ans = good_answer(q, s["findings"]) or ("When a request comes in, the router matches the path, FastAPI validates the body with the Pydantic model, "
-                                               "the dependency injects the DB session and current user, the handler queries the database and returns the response model.")
-        r = post(f"/submissions/{sid}/viva/answer", {"question_id": q["id"], "answer": ans})
-        assert r.status_code == 200, r.text
-        d = r.json()
-        scores[q["id"]] = next(x for x in d["viva"]["questions"] if x["id"] == q["id"])["grade"]["score"]
-    print("GOOD SCORES:", scores, "VIVA:", {k: v for k, v in d["viva"].items() if k != "questions"}, "SCORE:", d["score"])
-    r3 = post(f"/submissions/{sid}/viva/answer", {"question_id": q1["id"], "answer": "a third attempt answer here"})
-    assert r3.status_code == 409
-    assert d["viva"]["complete"] is True
-    assert d["viva"]["passed"] == (d["viva"]["avg"] >= 0.6)
-    S["passed"] = d["viva"]["passed"]
-    if d["viva"]["passed"]:
-        assert d["score"]["verified"] is True and d["score"]["capped"] is False and d["score"]["pillars"]["viva"] > 0
+        if q["kind"] == "block":
+            assert "focus_block" not in q
+            wrong = next(b for b in blocks if b != "entry")
+            r = post(f"/submissions/{sid}/viva/act", {"question_id": q["id"], "action": "hint"})
+            assert r.status_code == 200
+            assert post(f"/submissions/{sid}/viva/act", {"question_id": q["id"], "action": "hint"}).status_code == 409
+        else:
+            r = post(f"/submissions/{sid}/viva/act", {"question_id": q["id"], "action": "skip"})
+            assert r.status_code == 200
+    d = get(f"/submissions/{sid}").json()
+    assert d["viva"]["complete"] is False
+    S["passed"] = False
 
 
 def test_linkedin_and_public_profile():

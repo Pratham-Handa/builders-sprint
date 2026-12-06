@@ -1,5 +1,6 @@
 import asyncio
 import io
+import json
 import logging
 import os
 import random
@@ -25,7 +26,8 @@ from analyzer import RepoError, fetch_repo, parse_repo_url, parse_structure  # n
 from clerk_auth import clerk_router, require_user  # noqa: E402
 from contracts import CONTRACT_BY_ID, CONTRACTS, INTERNSHIP_BENCHMARK, PILLAR_LABELS, SPARKS, UNVERIFIED_CAP, VIVA_PASS  # noqa: E402
 from llm import llm_json, llm_text  # noqa: E402
-from pipeline import (aggregate, build_viva_questions, compute_score, evidence_from_structure, grade_answer,  # noqa: E402
+from viva import apply_block_pick, build_viva, eliminated, finalize, grade_why, public_viva, reset_viva, skip as skip_question  # noqa: E402
+from pipeline import (aggregate, compute_score, evidence_from_structure,  # noqa: E402
                       next_unlock, normalize_skill, CHECKABLE, run_pipeline, viva_state)
 
 mongo_url = os.environ['MONGO_URL']
@@ -101,6 +103,8 @@ def public_sub(s, hide_user=True):
             g["fix"] = f["fix"]
         out.append(g)
     s["findings"] = out
+    if s.get("viva", {}).get("map") is not None:
+        s["viva"] = public_viva(s["viva"])
     return s
 
 
@@ -137,9 +141,11 @@ class HintIn(BaseModel):
     level: int = Field(ge=1, le=3)
 
 
-class AnswerIn(BaseModel):
+class VivaIn(BaseModel):
     question_id: str
-    answer: str = Field(min_length=1, max_length=3000)
+    action: str = Field(pattern="^(answer|hint|skip)$")
+    block_id: Optional[str] = None
+    answer: Optional[str] = Field(default=None, max_length=3000)
 
 
 class PublishIn(BaseModel):
@@ -390,8 +396,8 @@ async def process_submission(sid):
         S, checks, findings, gate = await asyncio.wait_for(work(), 180)
         await set_stage(sid, "scoring")
         gate.update(verified=sum(f["verified"] for f in findings), unverified=sum(not f["verified"] for f in findings))
-        questions = build_viva_questions(findings, S)
-        viva = {"questions": questions, **viva_state(questions)}
+        v = build_viva(findings, S)
+        viva = {**v, **viva_state(v["questions"])}
         score = compute_score(checks, findings, viva, 0)
         summary = {"routes": len(S["routes"]), "models": len(S["models"]), "functions": len(S["functions"]), "tests": len(S["tests"]),
                    "languages": S["languages"], "files": len(S["files"]), "total_files": S["total_files"], "sampled": S["sampled"],
@@ -478,31 +484,87 @@ async def hint(sid: str, body: HintIn, p: dict = Depends(get_profile)):
     return {"skipped_ladder": skipped, "penalty": 2 if skipped else 0, **await decorate(await load_sub(sid, p["user_id"]), p["user_id"])}
 
 
-@api.post("/submissions/{sid}/viva/answer")
-async def viva_answer(sid: str, body: AnswerIn, p: dict = Depends(get_profile)):
+async def ensure_viva(s):
+    v = s.get("viva") or {}
+    if v.get("map") is not None or any(q.get("grade") for q in v.get("questions", [])):
+        return s
+    try:
+        fetched = await asyncio.to_thread(fetch_repo, s["owner"], s["repo"], s.get("branch"))
+        S = parse_structure(s["owner"], s["repo"], fetched)
+    except RepoError:
+        raise HTTPException(409, "Could not reload this repo to build the viva map. Re-submit the repo.")
+    nv = build_viva(s["findings"], S)
+    s["viva"] = {**nv, **viva_state(nv["questions"])}
+    await db.submissions.update_one({"id": s["id"]}, {"$set": {"viva": s["viva"]}})
+    return s
+
+
+@api.get("/submissions/{sid}/viva")
+async def get_viva(sid: str, p: dict = Depends(get_profile)):
+    s = await load_sub(sid, p["user_id"])
+    if s["status"] == "done":
+        await ensure_viva(s)
+    return await decorate(await load_sub(sid, p["user_id"]), p["user_id"])
+
+
+@api.post("/submissions/{sid}/viva/reset")
+async def viva_reset(sid: str, p: dict = Depends(get_profile)):
+    s = await load_sub(sid, p["user_id"])
+    v = s.get("viva") or {}
+    if s["status"] != "done" or v.get("map") is None or not v.get("complete") or v.get("passed"):
+        raise HTTPException(409, "You can retake the viva only after finishing it below the pass mark.")
+    if v.get("resets", 0) >= 2:
+        raise HTTPException(409, "You have used both retakes for this repo.")
+    s["viva"] = {**reset_viva(v), **viva_state(v["questions"])}
+    score = compute_score(s["checks"], s["findings"], s["viva"], s.get("hint_penalty", 0))
+    await db.submissions.update_one({"id": sid}, {"$set": {"viva": s["viva"], "score": score}})
+    return await decorate(await load_sub(sid, p["user_id"]), p["user_id"])
+
+
+@api.post("/submissions/{sid}/viva/act")
+async def viva_act(sid: str, body: VivaIn, p: dict = Depends(get_profile)):
     s = await load_sub(sid, p["user_id"])
     if s["status"] != "done":
         raise HTTPException(409, "Review is not finished.")
-    qs = s["viva"]["questions"]
+    await ensure_viva(s)
+    qs, blocks = s["viva"]["questions"], s["viva"].get("map")
+    if blocks is None:
+        raise HTTPException(409, "This viva was completed in the earlier format.")
     q = next((x for x in qs if x["id"] == body.question_id), None)
     if not q:
         raise HTTPException(404, "Question not found.")
-    if q["attempts"] >= 2:
-        raise HTTPException(409, "No attempts left for this question.")
-    if len(body.answer.split()) < 3:
-        raise HTTPException(400, "Write a real answer in your own words.")
-    f = next((x for x in s["findings"] if x["id"] == q.get("finding_id")), None)
-    snippet = f["snippet"] if f else []
-    grade = await grade_answer(q, f, snippet, body.answer)
-    if not grade:
-        raise HTTPException(503, "Grader is unavailable. Your answer was not counted; try again.")
-    q["attempts"] += 1
-    if q.get("grade") and q["grade"]["score"] > grade["score"]:
-        grade = {**q["grade"], "feedback": "Your earlier answer scored higher, so it stands. " + q["grade"]["feedback"]}
+    if q["status"] != "open" and not (q["kind"] == "why" and q["attempts"] < 2 and body.action == "answer"):
+        raise HTTPException(409, "This question is already settled.")
+    if body.action == "hint":
+        if q["hinted"]:
+            raise HTTPException(409, "Hint already used.")
+        q["hinted"] = True
+        if q["kind"] == "block":
+            q["eliminated"] = eliminated(q, blocks)
+    elif body.action == "skip":
+        skip_question(q, blocks)
+    elif q["kind"] == "block":
+        if body.block_id not in {b["id"] for b in blocks}:
+            raise HTTPException(400, "Pick one of the blocks on the map.")
+        if body.block_id in q.get("wrong", []):
+            raise HTTPException(409, "You already tried that block.")
+        apply_block_pick(q, body.block_id, blocks)
     else:
-        q["answer"] = body.answer
-    q["grade"] = grade
-    s["viva"] = {"questions": qs, **viva_state(qs)}
+        text = (body.answer or "").strip()
+        if len(text.split()) < 4:
+            raise HTTPException(400, "Write a short reason, or tap a suggestion to start.")
+        f = next((x for x in s["findings"] if x["id"] == q.get("finding_id")), None)
+        res = await grade_why(q, f, text)
+        if not res:
+            raise HTTPException(503, "Grader is unavailable. Your answer was not counted; try again.")
+        raw, verdict, fb, miss = res
+        q["attempts"] += 1
+        if q.get("grade") and q.get("raw", 0) >= raw:
+            fb = "Your earlier answer scored higher, so it stands. " + q["grade"]["feedback"]
+        else:
+            q["raw"], q["answer"] = raw, text
+            finalize(q, raw, verdict, fb, miss)
+    s["viva"] = {**s["viva"], **viva_state(qs)}
     score = compute_score(s["checks"], s["findings"], s["viva"], s.get("hint_penalty", 0))
     await db.submissions.update_one({"id": sid}, {"$set": {"viva": s["viva"], "score": score}})
     return await decorate(await load_sub(sid, p["user_id"]), p["user_id"])
@@ -553,7 +615,7 @@ async def public_profile(handle: str):
             best[s["contract_id"]] = s
     h = aggregate(subs, True)
     return {
-        "name": p["name"], "university": p.get("university"), "degree": p.get("degree"), "spark": (p.get("spark") or {}).get("title"),
+        "sample": p.get("role") == "demo", "name": p["name"], "university": p.get("university"), "degree": p.get("degree"), "spark": (p.get("spark") or {}).get("title"),
         "score": h["total"], "pillars": h["pillars"], "benchmark": INTERNSHIP_BENCHMARK,
         "milestones": [{"contract": CONTRACT_BY_ID[c]["title"], "total": s["score"]["total"], "repo": s["owner_repo"], "repo_url": s["repo_url"],
                         "commit": s.get("sha"), "commit_url": f"{s['repo_url']}/commit/{s['sha']}" if s.get("sha") else None,
@@ -561,6 +623,40 @@ async def public_profile(handle: str):
         "history": [{"at": s.get("finished_at"), "total": s["score"]["total"], "contract": CONTRACT_BY_ID[s["contract_id"]]["title"]} for s in subs],
         "note": "Scores use seeded sample weights and an unvalidated benchmark. Verified means the student passed a code viva on this repo.",
     }
+
+
+DEMO_UID = "demo-student"
+DEMO_SKILLS = ["Python", "FastAPI", "React", "SQL", "Docker", "Java", "Kubernetes"]
+
+
+def demo_submission(uid, sid):
+    d = json.loads((ROOT_DIR / "demo_seed.json").read_text())
+    now_ = now()
+    return {**d, "id": sid, "user_id": uid, "demo": True, "baseline": 0, "created_at": now_, "finished_at": now_, "hint_penalty": 0}
+
+
+async def seed_demo():
+    await db.profiles.update_one({"user_id": DEMO_UID}, {"$set": {
+        "user_id": DEMO_UID, "name": "Aarav Sharma (sample student)", "email": None, "handle": "demo-student", "role": "demo", "degree": "B.Tech CSE",
+        "university": "Sample Institute of Technology", "grad_year": 2027, "claimed_skills": DEMO_SKILLS, "github_username": None, "github_evidence": None,
+        "consent": {"age_confirmed": True, "privacy_accepted": True, "at": now(), "notice_version": "2026-12-v1"},
+        "spark": {"title": "Full-stack template study", "description": "Sample data for the demo.", "custom": True}, "onboarded": True, "public": True}}, upsert=True)
+    await db.submissions.replace_one({"id": "demo-seed-sub"}, demo_submission(DEMO_UID, "demo-seed-sub"), upsert=True)
+
+
+@api.post("/demo/load")
+async def demo_load(p: dict = Depends(get_profile)):
+    existing = await db.submissions.find_one({"user_id": p["user_id"], "demo": True}, {"_id": 0, "id": 1})
+    if existing:
+        return {"id": existing["id"]}
+    if not p.get("onboarded"):
+        await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {
+            "consent": {"age_confirmed": True, "privacy_accepted": True, "at": now(), "notice_version": "2026-12-v1"},
+            "degree": "B.Tech CSE", "university": "Sample Institute of Technology", "grad_year": 2027, "claimed_skills": DEMO_SKILLS,
+            "spark": {"title": "Full-stack template study", "description": "Sample data for the demo.", "custom": True}, "onboarded": True}})
+    sid = uuid.uuid4().hex[:12]
+    await db.submissions.insert_one(demo_submission(p["user_id"], sid))
+    return {"id": sid}
 
 
 app.include_router(api)
@@ -571,6 +667,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 
 @app.on_event("startup")
 async def startup():
+    await seed_demo()
     app.state.index_task = asyncio.create_task(ensure_indexes())
     await db.submissions.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Server restarted during review. Please resubmit."}})
 
