@@ -5,6 +5,7 @@ import { Copy, ExternalLink, Loader2, Linkedin, ShieldCheck } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { ShareBar } from "@/components/wt/ShareBar";
 import Shell from "@/components/wt/Shell";
 import { Mono, SectionLabel } from "@/components/wt/ui";
 import { useAppData } from "@/lib/appdata";
@@ -51,6 +52,7 @@ export default function ProfileSettings() {
               <Link to={`/p/${p.handle}`} data-testid="view-public-profile-link" target="_blank"><Button size="icon" variant="ghost"><ExternalLink className="h-4 w-4" /></Button></Link>
             </div>
           )}
+          {p.public && <div><SectionLabel>Share card</SectionLabel><div className="mt-2"><ShareBar handle={p.handle} name={p.name} /></div></div>}
           <div>
             <SectionLabel>Verified milestones</SectionLabel>
             <ul className="mt-3 space-y-2" data-testid="verified-list">

@@ -44,6 +44,7 @@ export default function Landing() {
               </Link>
               <Link to="/sign-in" className="btn-ghost">I already have an account</Link>
               <Link to="/p/demo-student" data-testid="landing-sample-profile-link" className="text-sm font-semibold underline decoration-2 underline-offset-4">See a verified sample profile</Link>
+              <Link to="/sign-up" data-testid="landing-judge-link" className="text-sm font-semibold underline decoration-2 underline-offset-4">Judge mode: 30-second tour</Link>
             </div>
             <p className="mt-5 text-sm font-medium text-ink/70">For CS, IT, BCA and MCA students preparing for SDE-1 internships and placements.</p>
           </div>

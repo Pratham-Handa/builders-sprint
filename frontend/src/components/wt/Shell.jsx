@@ -1,6 +1,7 @@
 import { Link, NavLink } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import { Logo } from "@/components/wt/ui";
+import { Tour, TourStart } from "@/components/wt/Tour";
 
 const links = [
   { to: "/app", label: "Mission", id: "nav-mission", end: true },
@@ -31,7 +32,7 @@ export default function Shell({ children }) {
               ))}
             </nav>
           </div>
-          <UserButton />
+          <div className="flex items-center gap-3"><TourStart className="btn-ghost hidden !px-3 !py-1.5 text-sm sm:inline-flex" /><UserButton /></div>
         </div>
         <nav className="flex gap-1 overflow-x-auto border-t border-navy-100 px-3 py-1 sm:hidden">
           {links.map((l) => (
@@ -39,7 +40,8 @@ export default function Shell({ children }) {
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-8 pb-40 sm:px-6 sm:py-10">{children}</main>
+      <Tour />
     </div>
   );
 }

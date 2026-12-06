@@ -22,7 +22,7 @@ export default function Mission() {
 
   const demo = async () => {
     setBusy(true);
-    try { const r = await api.post("/demo/load"); await reload(); nav(`/app/score/${r.id}`); }
+    try { const r = await api.post("/demo/load"); await reload(); nav(`/app/score/${r.id}?tour=1&sid=${r.id}`); }
     catch (err) { toast.error(errMsg(err)); setBusy(false); }
   };
 
@@ -135,7 +135,7 @@ export default function Mission() {
               <div className="mt-3 flex items-center gap-3"><Mascot className="h-20 w-20 shrink-0" /><p className="text-sm text-navy-500">No score yet. Submit your first repo and see exactly where you stand.</p></div>
             )}
             {!h.contracts_counted && (
-              <button data-testid="load-demo-btn" type="button" onClick={demo} disabled={busy} className="btn-ghost mt-4 w-full !py-2 text-sm">See a sample student's journey <ArrowRight className="h-4 w-4" /></button>
+              <button data-testid="load-demo-btn" type="button" onClick={demo} disabled={busy} className="btn-ghost mt-4 w-full !py-2 text-sm">Take the 30-second tour <ArrowRight className="h-4 w-4" /></button>
             )}
           </div>
           {data.next_unlock && (

@@ -5,6 +5,7 @@ import { Loader2, ShieldCheck, ArrowRight, Lightbulb, SkipForward, RotateCcw, Mo
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import Shell from "@/components/wt/Shell";
+import { VivaReplay } from "@/components/wt/VivaReplay";
 import { VivaMap } from "@/components/wt/VivaMap";
 import { Mono, SectionLabel } from "@/components/wt/ui";
 import { useAppData } from "@/lib/appdata";
@@ -123,6 +124,8 @@ export default function Viva() {
             </div>
           </div>
         )}
+
+        {v.complete && <VivaReplay viva={v} />}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
           <section className="order-2 min-w-0 lg:order-1">

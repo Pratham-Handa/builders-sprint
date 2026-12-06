@@ -4,6 +4,7 @@ import axios from "axios";
 import { ShieldCheck, GitCommit } from "lucide-react";
 import { Logo, Mono, SectionLabel, PillarBar, PILLAR_LABELS } from "@/components/wt/ui";
 import { API } from "@/lib/api";
+import { ShareBar } from "@/components/wt/ShareBar";
 
 export default function PublicProfile() {
   const { handle } = useParams();
@@ -54,6 +55,10 @@ export default function PublicProfile() {
           <div className="mt-4 flex h-28 items-end gap-2" data-testid="score-history">
             {p.history.map((h, i) => <div key={i} title={`${h.contract}: ${h.total}`} className="flex flex-1 flex-col items-center justify-end gap-1"><Mono className="text-xs">{h.total}</Mono><div className="w-full max-w-[44px] rounded-t bg-signal" style={{ height: `${(h.total / max) * 80}px` }} /></div>)}
           </div>
+        </section>
+        <section className="mt-8 rounded-2xl border-2 border-ink bg-white p-6">
+          <SectionLabel>Share this profile</SectionLabel>
+          <div className="mt-3 max-w-xl"><ShareBar handle={handle} name={p.name} /></div>
         </section>
         <p className="mt-6 text-xs text-navy-500">{p.note}</p>
       </main>

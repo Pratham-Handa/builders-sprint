@@ -30,6 +30,15 @@ Primary: CS/IT/BCA/MCA/B.Tech students prepping for SDE-1 internships/placements
 - Demo seed: `/p/demo-student` public sample profile (84.2 verified, seeded at startup from `backend/demo_seed.json`) + "Open the sample student" button on onboarding and Mission that copies a verified sample review into the user's account (`POST /api/demo/load`).
 - Mission shows a note when the GitHub repo list is unavailable (paste field always works).
 
+## Implemented (2026-12-06, round 3)
+- Viva Replay: per-question points, cost tags (hint, skip, second try), revealed answers, and "Study these next" cards with a search link (`components/wt/VivaReplay.jsx`).
+- Share Card: server-rendered 1200x630 PNG (`backend/share.py`, `GET /api/public/{handle}/card.png`), link-preview page with OG tags (`GET /api/share/{handle}`), LinkedIn/WhatsApp/download/copy buttons on profile settings and public profile.
+- Judge Mode: 30-second guided tour over the sample student (score, inspector, viva, profile) via `?tour=N&sid=` coach card; entry points on onboarding, Mission, header and landing.
+- GitHub Connect + auto-review bot: deferred until the user creates a GitHub OAuth App (client ID/secret). Decided: Connect GitHub AFTER sign-in (not a sign-in replacement); bot re-runs the review on push and shows it in Wingtern only.
+
+## Roadmap decided with user
+1. Core (done above). 2. Wingtern Lens (interest-based analogy learning, Mermaid diagrams, optional cached video; skip/rollback before Build). 3. Events (organisers import Luma/other events by URL/image/manual; show attendees who passed related vivas).
+
 ## Backlog
 - P0: set `GITHUB_TOKEN` (5000/h) for reliable GitHub profile scans/repo picker on demo day (backend already reads it).
 - P1: Sign in with GitHub (OAuth app) + private repos + GitHub bot (auto review on push); atomic running-review lock.

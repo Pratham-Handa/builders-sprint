@@ -13,7 +13,8 @@ from typing import List, Optional
 
 import requests
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -26,6 +27,7 @@ from analyzer import RepoError, fetch_repo, parse_repo_url, parse_structure  # n
 from clerk_auth import clerk_router, require_user  # noqa: E402
 from contracts import CONTRACT_BY_ID, CONTRACTS, INTERNSHIP_BENCHMARK, PILLAR_LABELS, SPARKS, UNVERIFIED_CAP, VIVA_PASS  # noqa: E402
 from llm import llm_json, llm_text  # noqa: E402
+from share import render_card, share_html  # noqa: E402
 from viva import apply_block_pick, build_viva, eliminated, finalize, grade_why, public_viva, reset_viva, skip as skip_question  # noqa: E402
 from pipeline import (aggregate, compute_score, evidence_from_structure,  # noqa: E402
                       next_unlock, normalize_skill, CHECKABLE, run_pipeline, viva_state)
@@ -623,6 +625,21 @@ async def public_profile(handle: str):
         "history": [{"at": s.get("finished_at"), "total": s["score"]["total"], "contract": CONTRACT_BY_ID[s["contract_id"]]["title"]} for s in subs],
         "note": "Scores use seeded sample weights and an unvalidated benchmark. Verified means the student passed a code viva on this repo.",
     }
+
+
+@api.get("/public/{handle}/card.png")
+async def share_card(handle: str):
+    data = await public_profile(handle)
+    png = await asyncio.to_thread(render_card, data, handle)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+
+@api.get("/share/{handle}", response_class=HTMLResponse)
+async def share_page(handle: str, request: Request):
+    data = await public_profile(handle)
+    host = request.headers.get("x-forwarded-host") or request.headers["host"]
+    proto = request.headers.get("x-forwarded-proto", "https").split(",")[0]
+    return HTMLResponse(share_html(data, handle, f"{proto}://{host}"))
 
 
 DEMO_UID = "demo-student"
