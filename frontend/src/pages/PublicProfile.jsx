@@ -14,12 +14,12 @@ export default function PublicProfile() {
   if (!p) return <div className="min-h-screen bg-white" />;
   const max = Math.max(...p.history.map((h) => h.total), 100);
   return (
-    <div className="min-h-screen bg-white font-body text-navy">
+    <div className="min-h-screen bg-[#FFFEFA] font-body text-ink">
       <header className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4"><Logo /><Link to="/sign-up" className="text-sm font-medium text-navy-500 hover:text-navy">Get your own</Link></header>
       <main className="mx-auto max-w-4xl px-4 pb-16">
-        <section className="grid-paper rounded-xl border border-navy-100 p-6 sm:p-10">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-signal/10 px-3 py-1 text-xs font-semibold text-signal-dark"><ShieldCheck className="h-3.5 w-3.5" />Verified by code review and viva</span>
-          <h1 data-testid="public-name" className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{p.name}</h1>
+        <section className="grid-paper rounded-2xl border-2 border-ink bg-white p-6 sm:p-10">
+          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-signal px-3 py-1 text-xs font-bold text-ink"><ShieldCheck className="h-3.5 w-3.5" />Verified by code review and viva</span>
+          <h1 data-testid="public-name" className="mt-4 font-display text-5xl font-black tracking-tight sm:text-6xl">{p.name}</h1>
           <p className="mt-2 text-navy-500">{[p.degree, p.university].filter(Boolean).join(" · ")}</p>
           {p.spark && <p className="mt-1 text-sm text-navy-500">Building: <b className="text-navy">{p.spark}</b></p>}
           <div className="mt-8 flex items-end gap-3">
@@ -30,11 +30,11 @@ export default function PublicProfile() {
         </section>
 
         <div className="mt-8 grid gap-8 md:grid-cols-[1fr_1.2fr]">
-          <section className="space-y-4 rounded-xl border border-navy-100 p-6">
+          <section className="space-y-4 rounded-2xl border-2 border-ink bg-white p-6">
             <SectionLabel>Pillars (verified only)</SectionLabel>
             {Object.keys(PILLAR_LABELS).map((k) => <PillarBar key={k} id={`pub-${k}`} label={PILLAR_LABELS[k]} points={p.pillars[k]} verified />)}
           </section>
-          <section className="rounded-xl border border-navy-100 p-6">
+          <section className="rounded-2xl border-2 border-ink bg-white p-6">
             <SectionLabel>Verified milestones</SectionLabel>
             <ul data-testid="public-milestones" className="mt-4 space-y-4">
               {p.milestones.map((m) => (
@@ -48,7 +48,7 @@ export default function PublicProfile() {
           </section>
         </div>
 
-        <section className="mt-8 rounded-xl border border-navy-100 p-6">
+        <section className="mt-8 rounded-2xl border-2 border-ink bg-white p-6">
           <SectionLabel>Score history</SectionLabel>
           <div className="mt-4 flex h-28 items-end gap-2" data-testid="score-history">
             {p.history.map((h, i) => <div key={i} title={`${h.contract}: ${h.total}`} className="flex flex-1 flex-col items-center justify-end gap-1"><Mono className="text-xs">{h.total}</Mono><div className="w-full max-w-[44px] rounded-t bg-signal" style={{ height: `${(h.total / max) * 80}px` }} /></div>)}

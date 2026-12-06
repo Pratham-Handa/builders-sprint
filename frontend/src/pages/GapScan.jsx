@@ -9,8 +9,8 @@ import { useAppData } from "@/lib/appdata";
 import { errMsg } from "@/lib/api";
 
 const ST = {
-  proven: { label: "Proven", icon: Check, cls: "bg-signal/10 text-signal-dark" },
-  unproven: { label: "No evidence yet", icon: Minus, cls: "bg-caution-soft text-caution" },
+  proven: { label: "Proven", icon: Check, cls: "bg-signal text-ink font-semibold" },
+  unproven: { label: "No evidence yet", icon: Minus, cls: "bg-sun text-ink font-semibold" },
   not_checkable: { label: "Can't be verified from code", icon: HelpCircle, cls: "bg-navy-50 text-navy-500" },
 };
 
@@ -30,22 +30,15 @@ export default function GapScan() {
     <Shell>
       <div className="rise">
         <SectionLabel>GitHub reality check</SectionLabel>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">What your resume claims, against what code proves.</h1>
+        <h1 className="mt-2 font-display text-4xl font-black tracking-tight sm:text-5xl">What your resume claims, against what code proves.</h1>
         <p className="mt-3 max-w-2xl text-navy-500">
           {g.rows.length ? <><Mono className="font-semibold text-navy">{proven}/{g.rows.length}</Mono> claimed skills have code evidence so far. Each reviewed repo adds proof.</> : "No claimed skills on file."}
         </p>
       </div>
 
-      {g.starter_mission && (
-        <div data-testid="starter-mission-banner" className="mt-8 rounded-xl border border-navy bg-navy-50 p-6">
-          <p className="font-display text-xl font-semibold">No repos yet is a starting line, not a failing grade.</p>
-          <p className="mt-1 text-navy-500">Your first assignment is a Starter Mission: a tiny HTTP service with two routes and a README.</p>
-        </div>
-      )}
-
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
         <section>
-          <div className="overflow-hidden rounded-xl border border-navy-100">
+          <div className="overflow-hidden rounded-2xl border-2 border-ink bg-white">
             <div className="grid grid-cols-[1fr_1fr] border-b border-navy-100 bg-navy-50 px-4 py-2.5"><SectionLabel>Resume claims</SectionLabel><SectionLabel>Code proves</SectionLabel></div>
             <ul data-testid="gap-rows" className="divide-y divide-navy-100">
               {g.rows.map((r) => {
@@ -71,7 +64,7 @@ export default function GapScan() {
         </section>
 
         <aside className="space-y-4">
-          <div className="rounded-xl border border-navy-100 p-5">
+          <div className="rounded-2xl border-2 border-ink bg-white p-5">
             <SectionLabel>GitHub profile</SectionLabel>
             {!g.github_username ? <p className="mt-2 text-sm text-navy-500">No username added. Repo submissions still prove skills.</p> : g.github?.ok ? (
               <div className="mt-2 text-sm">
@@ -81,8 +74,8 @@ export default function GapScan() {
             ) : <p data-testid="github-scan-error" className="mt-2 text-sm text-caution">{g.github?.error || "Not scanned yet."}</p>}
             {g.github_username && <Button data-testid="gap-refresh-btn" variant="outline" size="sm" className="mt-3" onClick={refresh} disabled={busy}><RefreshCw className={`mr-2 h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />Re-scan</Button>}
           </div>
-          <Link data-testid="gap-continue-btn" to="/app" className="flex items-center justify-between rounded-xl bg-navy px-5 py-4 text-white transition-colors hover:bg-navy-700">
-            <span className="font-display font-semibold">See my first contract</span><ArrowRight className="h-5 w-5" />
+          <Link data-testid="gap-continue-btn" to="/app" className="btn-sun w-full !justify-between !py-4 text-base">
+            <span className="font-display text-lg font-bold">Submit my first repo</span><ArrowRight className="h-5 w-5" />
           </Link>
         </aside>
       </div>

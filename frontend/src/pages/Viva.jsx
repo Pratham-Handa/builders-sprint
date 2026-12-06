@@ -9,7 +9,7 @@ import { Mono, SectionLabel } from "@/components/wt/ui";
 import { useAppData } from "@/lib/appdata";
 import { errMsg } from "@/lib/api";
 
-const VERDICT = { solid: "text-signal-dark bg-signal/10", partial: "text-caution bg-caution-soft", weak: "text-red-700 bg-red-50" };
+const VERDICT = { solid: "text-ink bg-signal", partial: "text-ink bg-sun", weak: "text-white bg-ink" };
 
 export default function Viva() {
   const { id } = useParams();
@@ -39,29 +39,29 @@ export default function Viva() {
     <Shell>
       <div className="mx-auto max-w-3xl">
         <SectionLabel>Viva defense</SectionLabel>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">Explain it like you wrote it.</h1>
+        <h1 className="mt-2 font-display text-4xl font-black tracking-tight">Explain it like you wrote it.</h1>
         <p className="mt-2 text-navy-500">Answer in your own words. We grade understanding of this code, not keywords. Two attempts per question. Pass mark is 60% on average.</p>
 
         <div data-testid="viva-progress" className="mt-6 flex gap-2">
           {qs.map((x, i) => (
-            <button key={x.id} data-testid={`viva-dot-${x.id}`} onClick={() => { setCur(i); setAns(""); }} className={`h-2 flex-1 rounded-full ${i === cur ? "bg-navy" : x.grade ? (x.grade.score >= 0.6 ? "bg-signal" : "bg-caution") : "bg-navy-100"}`} aria-label={`Question ${i + 1}`} />
+            <button key={x.id} data-testid={`viva-dot-${x.id}`} onClick={() => { setCur(i); setAns(""); }} className={`h-3 flex-1 rounded-full border-2 border-ink ${i === cur ? "bg-sun" : x.grade ? (x.grade.score >= 0.6 ? "bg-signal" : "bg-ink") : "bg-white"}`} aria-label={`Question ${i + 1}`} />
           ))}
         </div>
 
         {done && (
-          <div data-testid="viva-result" className={`mt-6 rounded-xl border p-6 ${s.viva.passed ? "border-signal/40 bg-signal/5" : "border-caution/40 bg-caution-soft"}`}>
+          <div data-testid="viva-result" className={`mt-6 rounded-2xl border-2 p-6 ${s.viva.passed ? "border-ink bg-signal/10" : "border-caution/40 bg-caution-soft"}`}>
             <p className="flex items-center gap-2 font-display text-xl font-semibold">
               {s.viva.passed ? <><ShieldCheck className="h-5 w-5 text-signal" />Viva passed</> : "Below the pass mark"}
             </p>
             <p className="mt-1 text-sm text-navy-700">Average understanding <Mono className="font-semibold">{Math.round(s.viva.avg * 100)}%</Mono>. {s.viva.passed ? <>Your score is now verified: <Mono className="font-semibold">{s.score.total}/100</Mono>.</> : "Re-answer weaker questions (one retry each) to lift the average."}</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <Link data-testid="viva-to-score-btn" to={`/app/score/${id}`} className="inline-flex items-center gap-2 rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white">See score <ArrowRight className="h-4 w-4" /></Link>
-              {s.viva.passed && <Link data-testid="viva-to-profile-btn" to="/app/profile" className="inline-flex items-center gap-2 rounded-md border border-navy px-4 py-2 text-sm font-semibold">Publish verified profile</Link>}
+              <Link data-testid="viva-to-score-btn" to={`/app/score/${id}`} className="btn-sun">See score <ArrowRight className="h-4 w-4" /></Link>
+              {s.viva.passed && <Link data-testid="viva-to-profile-btn" to="/app/profile" className="btn-ghost">Publish verified profile</Link>}
             </div>
           </div>
         )}
 
-        <div className="mt-6 rounded-xl border border-navy-100 p-6">
+        <div className="mt-6 rounded-2xl border-2 border-ink bg-white p-6">
           <div className="flex items-center justify-between">
             <SectionLabel>Question <Mono>{cur + 1}/{qs.length}</Mono></SectionLabel>
             <Mono className="text-xs text-navy-500">{q.file}:{q.line}</Mono>
@@ -69,13 +69,13 @@ export default function Viva() {
           <p data-testid="viva-question" className="mt-3 font-display text-xl font-semibold leading-snug">{q.question}</p>
           {finding && (
             <pre className="mt-4 overflow-x-auto rounded-lg bg-obsidian p-3 font-mono text-xs leading-5 text-slate-300">
-              {finding.snippet.map((l) => <div key={l.n} className={l.hl ? "bg-sky-400/10 text-white" : "text-slate-500"}><span className="mr-3 inline-block w-8 text-right text-slate-600">{l.n}</span>{l.text}</div>)}
+              {finding.snippet.map((l) => <div key={l.n} className={l.hl ? "bg-sun/15 text-white" : "text-slate-500"}><span className="mr-3 inline-block w-8 text-right text-slate-600">{l.n}</span>{l.text}</div>)}
             </pre>
           )}
 
           {q.grade && (
             <div data-testid="viva-feedback" className="mt-5 rounded-lg border border-navy-100 bg-navy-50 p-4">
-              <div className="flex items-center gap-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${VERDICT[q.grade.verdict] || VERDICT.partial}`}>{q.grade.verdict}</span><Mono className="text-sm">{Math.round(q.grade.score * 100)}%</Mono></div>
+              <div className="flex items-center gap-3"><span className={`rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-bold uppercase ${VERDICT[q.grade.verdict] || VERDICT.partial}`}>{q.grade.verdict}</span><Mono className="text-sm">{Math.round(q.grade.score * 100)}%</Mono></div>
               <p className="mt-2 text-sm">{q.grade.feedback}</p>
               {q.grade.missing_concept && <p className="mt-1 text-xs text-navy-500">Revisit: {q.grade.missing_concept}</p>}
               <details className="mt-2 text-xs text-navy-500"><summary className="cursor-pointer">Your answer</summary><p className="mt-1 whitespace-pre-wrap">{q.answer}</p></details>
@@ -84,10 +84,10 @@ export default function Viva() {
 
           {(!answered || q.attempts < 2) && !(answered && q.grade.score >= 0.85) && (
             <div className="mt-5">
-              <Textarea data-testid="viva-answer-input" rows={5} value={ans} onChange={(e) => setAns(e.target.value)} placeholder={answered ? "Try again with the missing idea in mind..." : "Write what you'd say to the reviewer. Plain words are fine."} />
+              <Textarea data-testid="viva-answer-input" className="border-2 border-ink" rows={5} value={ans} onChange={(e) => setAns(e.target.value)} placeholder={answered ? "Try again with the missing idea in mind..." : "Write what you'd say to the reviewer. Plain words are fine."} />
               <div className="mt-3 flex items-center justify-between">
                 <Mono className="text-xs text-navy-500">attempt {Math.min(q.attempts + 1, 2)} of 2</Mono>
-                <Button data-testid="viva-submit-btn" onClick={submit} disabled={busy || ans.trim().split(/\s+/).length < 3} className="bg-navy hover:bg-navy-700">
+                <Button data-testid="viva-submit-btn" onClick={submit} disabled={busy || ans.trim().split(/\s+/).length < 3}>
                   {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : answered ? <RotateCcw className="mr-2 h-4 w-4" /> : null}{answered ? "Re-answer" : "Submit answer"}
                 </Button>
               </div>

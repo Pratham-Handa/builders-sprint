@@ -34,16 +34,16 @@ export default function ProfileSettings() {
   return (
     <Shell>
       <SectionLabel>Verified profile</SectionLabel>
-      <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Show only what you can defend.</h1>
+      <h1 className="mt-2 font-display text-4xl font-black tracking-tight sm:text-5xl">Show only what you can defend.</h1>
       <p className="mt-3 max-w-2xl text-navy-500">Your public page lists verified milestones, score history and linked commits. It never shows your email or resume.</p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <section className="space-y-4 rounded-xl border border-navy-100 p-6">
+        <section className="space-y-4 rounded-2xl border-2 border-ink bg-white p-6">
           <div className="flex items-center justify-between">
             <div><p className="font-display text-lg font-semibold">Publish by link</p><p className="text-sm text-navy-500">Anyone with the link can see it.</p></div>
             <Switch data-testid="publish-switch" checked={!!p.public} disabled={busy || verified.length === 0} onCheckedChange={toggle} />
           </div>
-          {verified.length === 0 && <p data-testid="publish-locked-note" className="rounded-md bg-caution-soft px-3 py-2 text-sm text-caution">Pass at least one viva to publish. Unverified work never appears here.</p>}
+          {verified.length === 0 && <p data-testid="publish-locked-note" className="rounded-md border-2 border-ink bg-sun-soft px-3 py-2 text-sm text-ink">Pass at least one viva to publish. Unverified work never appears here.</p>}
           {p.public && (
             <div className="flex items-center gap-2 rounded-md bg-navy-50 p-3">
               <Mono data-testid="public-link" className="min-w-0 flex-1 truncate text-xs">{link}</Mono>
@@ -65,7 +65,7 @@ export default function ProfileSettings() {
           </div>
         </section>
 
-        <section className="space-y-4 rounded-xl border border-navy-100 p-6">
+        <section className="space-y-4 rounded-2xl border-2 border-ink bg-white p-6">
           <div className="flex items-center gap-2"><Linkedin className="h-5 w-5" /><p className="font-display text-lg font-semibold">LinkedIn draft</p></div>
           <p className="text-sm text-navy-500">Written in your voice from a verified milestone. Edit before you post.</p>
           {verified.length > 0 ? (
@@ -76,7 +76,7 @@ export default function ProfileSettings() {
           {draft && (
             <div>
               <Textarea data-testid="linkedin-draft" rows={10} value={draft} onChange={(e) => setDraft(e.target.value)} />
-              <Button data-testid="copy-linkedin-btn" className="mt-3 bg-navy hover:bg-navy-700" onClick={() => copy(draft, "Draft copied")}><Copy className="mr-2 h-4 w-4" />Copy post</Button>
+              <Button data-testid="copy-linkedin-btn" className="mt-3" onClick={() => copy(draft, "Draft copied")}><Copy className="mr-2 h-4 w-4" />Copy post</Button>
             </div>
           )}
         </section>

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { MASCOT } from "@/components/wt/brand";
 
 export const PILLAR_LABELS = {
   structure: "Code Structure",
@@ -8,27 +9,34 @@ export const PILLAR_LABELS = {
 };
 
 export const Logo = ({ dark = false, to = "/" }) => (
-  <Link to={to} data-testid="wingtern-logo" className="flex items-center gap-2">
-    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden>
-      <rect width="26" height="26" rx="6" fill={dark ? "#10B981" : "#0A2540"} />
-      <path d="M5 9l4 9 4-7 4 7 4-9" stroke={dark ? "#0B1117" : "#fff"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-    <span className={`font-display text-xl font-bold tracking-tight ${dark ? "text-white" : "text-navy"}`}>Wingtern</span>
+  <Link to={to} data-testid="wingtern-logo" className="group flex items-center gap-2.5">
+    <span className="relative grid h-9 w-9 place-items-center rounded-[9px] border-2 border-ink bg-ink transition-transform group-hover:-rotate-3">
+      <span className="font-display text-[22px] font-black leading-none text-white">W</span>
+      <span className="absolute bottom-[5px] right-[4px] h-[6px] w-[6px] bg-sun" />
+    </span>
+    <span className={`font-display text-[22px] font-extrabold tracking-tight ${dark ? "text-white" : "text-ink"}`}>Wingtern<span className="text-sun">.</span></span>
   </Link>
 );
 
-export const Mono = ({ children, className = "" }) => (
-  <span className={`font-mono font-tnum ${className}`}>{children}</span>
+export const Mascot = ({ className = "", scanning = false }) => (
+  <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} ${className}`}>
+    <img src={MASCOT} alt="Wingtern mascot, a friendly yellow square" className="bob relative z-10 h-full w-full select-none object-contain" draggable={false} />
+    {scanning && <div className="pointer-events-none absolute inset-x-[18%] top-[16%] bottom-[28%] z-20 overflow-hidden rounded-xl"><div className="scan-line h-1 w-full bg-ink/70 shadow-[0_0_14px_3px_rgba(18,18,18,0.35)]" /></div>}
+  </div>
+);
+
+export const Mono = ({ children, className = "", ...rest }) => (
+  <span {...rest} className={`font-mono font-tnum ${className}`}>{children}</span>
 );
 
 export const ConfidencePill = ({ confidence, verified, testid }) => (
   <span
     data-testid={testid}
     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium ${
-      verified ? "border-signal/40 bg-signal/10 text-signal" : "border-amber-400/40 bg-amber-400/10 text-amber-300"
+      verified ? "border-signal/60 bg-signal/15 text-signal" : "border-dashed border-slate-400 bg-white/5 text-slate-200"
     }`}
   >
-    <span className={`h-1.5 w-1.5 rounded-full ${verified ? "bg-signal" : "bg-amber-300"}`} />
+    <span className={`h-1.5 w-1.5 rounded-full ${verified ? "bg-signal" : "bg-slate-300"}`} />
     {verified ? "VERIFIED" : "UNVERIFIED"} {Math.round(confidence * 100)}%
   </span>
 );
@@ -39,9 +47,9 @@ export const PillarBar = ({ id, label, points, max = 25, verified = false, pendi
       <span className="font-medium text-navy">{label}</span>
       <Mono className="text-navy">{points.toFixed(1)}<span className="text-navy-300">/{max}</span></Mono>
     </div>
-    <div className="h-2 rounded-full bg-navy-100">
+    <div className="h-3 rounded-full border border-ink/20 bg-navy-50">
       <div
-        className={`h-2 rounded-full transition-[width] duration-700 ${pending ? "bg-navy-300" : verified ? "bg-signal" : "bg-navy"}`}
+        className={`h-3 rounded-full transition-[width] duration-700 ${pending ? "bg-navy-300" : verified ? "bg-signal" : "bg-ink"}`}
         style={{ width: `${Math.min(100, (points / max) * 100)}%` }}
       />
     </div>
@@ -50,9 +58,9 @@ export const PillarBar = ({ id, label, points, max = 25, verified = false, pendi
 
 export const BenchmarkBar = ({ total, benchmark, verified }) => (
   <div data-testid="benchmark-bar" className="space-y-2">
-    <div className="relative h-3 rounded-full bg-navy-100">
-      <div className={`h-3 rounded-full transition-[width] duration-700 ${verified ? "bg-signal" : "bg-navy"}`} style={{ width: `${Math.min(100, total)}%` }} />
-      <div className="absolute -top-1 h-5 w-0.5 bg-navy" style={{ left: `${benchmark}%` }} />
+    <div className="relative h-4 rounded-full border-2 border-ink bg-white">
+      <div className={`h-full rounded-full transition-[width] duration-700 ${verified ? "bg-signal" : "bg-sun"}`} style={{ width: `${Math.min(100, total)}%` }} />
+      <div className="absolute -top-2 h-7 w-0.5 bg-ink" style={{ left: `${benchmark}%` }} />
     </div>
     <div className="relative h-4 text-xs text-navy-500">
       <span className="absolute -translate-x-1/2 whitespace-nowrap font-mono" style={{ left: `${benchmark}%` }}>
@@ -63,5 +71,5 @@ export const BenchmarkBar = ({ total, benchmark, verified }) => (
 );
 
 export const SectionLabel = ({ children, className = "" }) => (
-  <p className={`font-mono text-xs uppercase tracking-[0.14em] text-navy-500 ${className}`}>{children}</p>
+  <p className={`font-mono text-xs font-medium uppercase tracking-[0.14em] text-navy-500 ${className}`}>{children}</p>
 );

@@ -10,8 +10,8 @@ const links = [
 
 export default function Shell({ children }) {
   return (
-    <div className="min-h-screen bg-white font-body text-navy">
-      <header className="sticky top-0 z-30 border-b border-navy-100 bg-white/90 backdrop-blur">
+    <div className="min-h-screen bg-[#FFFEFA] font-body text-ink">
+      <header className="sticky top-0 z-30 border-b-2 border-ink bg-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-8">
             <Logo to="/app" />
@@ -23,7 +23,7 @@ export default function Shell({ children }) {
                   end={l.end}
                   data-testid={l.id}
                   className={({ isActive }) =>
-                    `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${isActive ? "bg-navy-50 text-navy" : "text-navy-500 hover:text-navy"}`
+                    `rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${isActive ? "bg-sun text-ink" : "text-navy-500 hover:bg-navy-50 hover:text-ink"}`
                   }
                 >
                   {l.label}

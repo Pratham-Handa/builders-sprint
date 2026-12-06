@@ -20,17 +20,6 @@ def _c(cid, text, pillar, weight, detector):
 
 CONTRACTS = [
     {
-        "id": "starter", "order": 0, "starter": True, "weight": 0.0,
-        "title": "Starter Mission: Hello, Real API",
-        "stack": "Any: Python, Node/Express or Java",
-        "summary": "No repos yet? Ship a tiny HTTP service with two working routes and a README. This is a first step, not a grade.",
-        "checks": [
-            _c("s1", "At least 2 HTTP routes are defined", "structure", 1, "routes_min2"),
-            _c("s2", "No secrets or passwords hardcoded in source", "hygiene", 1, "no_hardcoded_secrets"),
-            _c("s3", "README explains how to run it", "production", 1, "readme"),
-        ],
-    },
-    {
         "id": "c1", "order": 1, "starter": False, "weight": 0.20,
         "title": "REST API with Auth",
         "stack": "FastAPI, Express or Spring Boot",

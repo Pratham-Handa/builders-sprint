@@ -10,7 +10,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Bricolage Grotesque"', 'sans-serif'],
+        display: ['"Source Serif 4"', 'Georgia', 'serif'],
         body: ['"Plus Jakarta Sans"', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace']
       },
@@ -20,10 +20,12 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
-        navy: { DEFAULT: '#0A2540', 700: '#16365A', 500: '#3B5675', 300: '#8A9BB0', 100: '#E7ECF2', 50: '#F4F6F9' },
+        navy: { DEFAULT: '#121212', 700: '#2B2B2B', 500: '#55554F', 300: '#8C8C84', 100: '#E6E3D8', 50: '#F7F5EC' },
+        ink: '#121212',
+        sun: { DEFAULT: '#F9CF17', dark: '#C9A400', soft: '#FFF4BF' },
         signal: { DEFAULT: '#10B981', dark: '#047857', soft: '#D1FAE5' },
-        obsidian: { DEFAULT: '#0B1117', 800: '#111A23', 700: '#1A2631', 600: '#2A3947' },
-        caution: { DEFAULT: '#B45309', soft: '#FEF3C7' },
+        obsidian: { DEFAULT: '#121212', 800: '#1B1B1B', 700: '#262626', 600: '#3A3A38' },
+        caution: { DEFAULT: '#8A5A00', soft: '#FFF4BF' },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

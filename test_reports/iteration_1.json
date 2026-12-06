@@ -1,0 +1,50 @@
+{
+  "summary": "First full E2E run of Wingtern V1. BACKEND (pytest + scripted calls on the public URL, real LLM): auth 401s, /me auto-create, user isolation (404), consent validation (400), resume PDF (generated in-test) -> claimed_skills + 'discarded' note, garbage/non-PDF -> 422, details skill normalisation (python->Python, mongo->MongoDB, dedupe), invalid gh username 400, GitHub rate-limit handled (ok:false + message), sparks list, overview with exactly 1 active contract and 3-5 checks each, gap statuses, invalid URL 400, unknown contract 404, nonexistent repo -> failed + friendly error, second submission -> 409, full pipeline done in ~25-40s with findings that have file/line/snippet/confidence/verified and NO fix/explanation/nudge until revealed, hint L3-first -> penalty 2 (no double charge, no penalty after L1+L2), 404/422 on bad hint input, score capped/<=60 before viva, viva: <3 words 400, nonsense 0.0, generic answers low (0.08-0.4), specific answers 0.85-0.93, 3rd attempt 409, complete/passed computed, verified=true + cap lifted + viva pillar > 0, LinkedIn 409 before / draft after (cached), publish -> public page without email, unpublished/unknown handle 404, starter-mission path (no_repos -> starter active, starter_mission true). FRONTEND (Playwright, fresh user tfe1 via Clerk ticket): landing (headline, sample card, CTAs to /sign-up & /sign-in), consent gating, manual about step w/ Enter skills, spark gating, /app/gap table, Mission w/ rubric + repo input, real review with live stages -> auto navigate to score (score, delta, provisional cap notice, benchmark bar, pillars, Next Unlock, checks, parser summary), Inspector (dark #0B1117, tabs, code pane w/ highlighted lines + path, VERIFIED 75% pill, skip-ladder confirm, penalty reflected 60->58), Viva in UI (weak 10% feedback + retry, all solid, passed 90%, verified 84.6), mission advances to contract 2, profile publish switch, public link, LinkedIn draft + copy (clipboard verified), signed-out /p/:handle renders name/score/milestones, no email, unknown handle -> not-found, signed-out /app -> /sign-in. 375px: landing, mission, score, public page have no horizontal overflow. No console errors. 3 real backend bugs found (race 500, consent bypass, publish not gated server-side).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/me, /api/overview, /api/gap (any route using get_profile)", "issue": "Race on first request for a new user: concurrent requests all miss find_one and insert_one -> DuplicateKeyError (user_id unique) -> HTTP 500. Reproduced 5/6 parallel requests 500. Frontend runs under React.StrictMode, so dev double-effects + parallel page calls hit this. server.py:70-86. Fix: update_one({user_id}, {$setOnInsert: p}, upsert=True) then re-read, or catch DuplicateKeyError and re-find.", "priority": "HIGH"},
+      {"endpoint": "PUT /api/spark", "issue": "DPDP consent gate bypass: PUT /api/spark sets onboarded=true without checking consent or details (server.py:243-246). Fresh user with consent=None, degree=None can become onboarded and submit repos (POST /api/submissions only checks onboarded). Fix: require p.consent (403) and degree/university before setting onboarded.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/profile/publish", "issue": "Server does not enforce '>=1 verified milestone' before publishing (server.py:500-503); a user with zero verified submissions can publish and /api/public/{handle} returns 200 with empty milestones. Only the UI switch is disabled. Add 409 when no verified done submission."},
+      {"endpoint": "POST /api/submissions/{id}/viva/answer", "issue": "Second attempt overwrites the grade even if lower (server.py:466-468), and re-answering is allowed after the viva is already passed, so a student can un-verify a published milestone. Keep max(grade) or lock answers once passed."},
+      {"endpoint": "POST /api/submissions", "issue": "'one running review per user' check is find-then-insert (server.py:393-400), not atomic; a double-click/parallel POST can start two pipelines (double LLM cost). Use a partial unique index on {user_id, status:'running'} or an atomic lock."},
+      {"endpoint": "pipeline.compute_score", "issue": "A FAILED viva still adds viva pillar points (pipeline.py:131): avg 0.21 added +5.2 to the unverified total (50 -> 53.2). Confirm this is intended."},
+      {"endpoint": "review pipeline", "issue": "Same repo + same commit (a79cf1c) scored code_total 50 (8 verified findings) for one user and 64 (3 verified) for another; LLM confidence variance swings the score ~14 pts. Consider caching reviewer output per owner_repo+sha or lowering temperature for a stable 'honest number'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "components/wt/ui.jsx Mono", "issue": "Mono swallowed extra props, so data-testid='score-total' (Score.jsx:30) and any other Mono testids were never rendered. FIXED by testing agent (spread ...rest).", "selector": "[data-testid='score-total']", "priority": "LOW (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Inspector hint level 3 (Fix)", "issues": ["Fix text is rendered as raw markdown (```python fences visible) in a whitespace-pre-wrap div; render code blocks or strip fences."]},
+      {"screen": "Landing", "issues": ["'I already have an account' link has no data-testid."]},
+      {"screen": "Onboarding about step", "issues": ["Skill chips show the raw typed text (e.g. 'python'); normalisation to 'Python' only happens server-side - cosmetic."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_wingtern_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Make get_profile idempotent under concurrency (upsert/$setOnInsert or catch DuplicateKeyError) - server.py:70-86",
+    "Require consent (and details) in PUT /api/spark before onboarded=true - server.py:243",
+    "Enforce >=1 verified milestone in POST /api/profile/publish - server.py:500",
+    "Keep the best viva grade per question / lock viva after pass - server.py:466",
+    "Make the running-review 409 check atomic - server.py:393",
+    "Render markdown/code blocks in Inspector fix text",
+    "Decide whether a failed viva should award viva pillar points; consider score stability across identical commits"
+  ],
+  "critical_code_review_comments": [
+    "server.py:265 headline() is dead code; public_sub(hide_user) param unused.",
+    "Inspector 'A reviewer would ask' shows the exact viva questions in advance, so students can pre-write (or LLM-generate) answers before the viva; consider showing them only after the viva or using different questions.",
+    "Backend tests in test_wingtern_api.py run a REAL LLM review on each run (1 submission + viva grading ~6 calls + resume + linkedin); run sparingly.",
+    "Clerk JWT verification (RS256) rejects tampered/garbage tokens with 401 - OK."
+  ],
+  "updated_files": ["/app/frontend/src/components/wt/ui.jsx", "/app/backend/tests/test_wingtern_api.py"],
+  "success_rate": {"backend": "85% (14/17 pytest pass; 3 fail = real bugs: publish gating, spark consent bypass, first-request race 500). LinkedIn/public flow verified manually after passing viva.", "frontend": "98% (all requested flows pass; only score-total testid issue, fixed)"},
+  "seed_data_creation": "Clerk test users: tbe1, tbe2, tbe3, tbe4, tfe1 (+clerk_test@example.com) plus auto-created tsparkgate<ts>/trace<ts> users from the regression tests. Submissions: tbe1 dfd21b0b869c (done, verified 67.7), tbe2 failed nonexistent-repo sub, tfe1 2876fbac102e (done, verified 84.6). All profiles left unpublished. No delete endpoints exist, so records remain under test users only. asha/ravi untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Tokens: python /app/memory/ctok.py <email> <First> [ticket] -> JWT stdout, ticket stderr; UI sign-in via /sign-in?__clerk_ticket=<ticket> works directly (lands on /onboarding for fresh users). Run pytest with -n 0 and env REACT_APP_BACKEND_URL; TOK_A/TOK_B read from /tmp/tok_tbe1,/tmp/tok_tbe2 (regenerate first; tbe1 already has a done submission so test_submit_409_and_complete creates a new one). Viva grader discriminates well - answers must address the question, not restate the finding. tfe1 handle: tfeone-test-a1e8.",
+  "rca of the issue": "Race 500: get_profile does find_one -> (await Clerk API in thread) -> insert_one with no upsert; concurrent first requests all pass find_one during the Clerk call window and the later inserts violate the unique user_id index. Consent bypass: set_spark only depends on get_profile and writes onboarded=true unconditionally."
+}

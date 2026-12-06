@@ -82,8 +82,8 @@ async def get_profile(user: dict = Depends(require_user)):
     p = {"user_id": uid, "name": name, "email": email, "handle": handle, "role": "admin" if (email or "").lower() in admins else "student",
          "consent": None, "degree": None, "university": None, "grad_year": None, "claimed_skills": [], "github_username": None,
          "no_repos": False, "github_evidence": None, "spark": None, "onboarded": False, "public": False, "created_at": now()}
-    await db.profiles.insert_one(dict(p))
-    return p
+    await db.profiles.update_one({"user_id": uid}, {"$setOnInsert": {k: v for k, v in p.items() if k != "user_id"}}, upsert=True)
+    return await db.profiles.find_one({"user_id": uid}, {"_id": 0})
 
 
 def public_sub(s, hide_user=True):
@@ -114,12 +114,14 @@ class Details(BaseModel):
     university: str = Field(min_length=1, max_length=160)
     grad_year: Optional[int] = None
     claimed_skills: List[str] = []
-    github_username: Optional[str] = None
-    no_repos: bool = False
+
+
+class GithubIn(BaseModel):
+    github: str = Field(default="", max_length=200)
 
 
 class SparkIn(BaseModel):
-    title: str = Field(min_length=3, max_length=120)
+    title: str = Field(default="", max_length=120)
     description: str = Field(default="", max_length=400)
     custom: bool = False
 
@@ -209,7 +211,7 @@ def fetch_github_profile(username):
     for x in repos:
         if x.get("language"):
             langs[x["language"]] = langs.get(x["language"], 0) + 1
-    return {"ok": True, "repo_count": len(repos), "languages": langs, "repos": [{"name": x["name"], "language": x.get("language"), "url": x["html_url"]} for x in repos[:8]]}
+    return {"ok": True, "repo_count": len(repos), "languages": langs, "repos": [{"name": x["name"], "language": x.get("language"), "url": x["html_url"], "description": (x.get("description") or "")[:120]} for x in repos[:30]]}
 
 
 @api.put("/onboarding/details")
@@ -221,18 +223,32 @@ async def details(body: Details, p: dict = Depends(get_profile)):
         n = normalize_skill(s)
         if n and n not in skills:
             skills.append(n)
-    gh = (body.github_username or "").strip().lstrip("@") or None
-    if gh and not re.fullmatch(r"[A-Za-z0-9-]{1,39}", gh):
-        raise HTTPException(400, "That GitHub username looks invalid.")
-    evidence = None
-    if gh:
-        evidence = await asyncio.to_thread(fetch_github_profile, gh)
-        evidence["fetched_at"] = now()
-    no_repos = body.no_repos or bool(evidence and evidence.get("ok") and evidence["repo_count"] == 0)
     await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {
-        "degree": body.degree, "university": body.university, "grad_year": body.grad_year, "claimed_skills": skills,
-        "github_username": gh, "github_evidence": evidence, "no_repos": no_repos}})
-    return {"ok": True, "github": evidence, "no_repos": no_repos}
+        "degree": body.degree, "university": body.university, "grad_year": body.grad_year, "claimed_skills": skills}})
+    return {"ok": True}
+
+
+def parse_github_username(raw):
+    raw = (raw or "").strip().rstrip("/")
+    m = re.search(r"github\.com/([A-Za-z0-9-]{1,39})", raw)
+    u = (m.group(1) if m else raw.lstrip("@"))
+    return u if re.fullmatch(r"[A-Za-z0-9-]{1,39}", u or "") else None
+
+
+@api.put("/onboarding/github")
+async def github_step(body: GithubIn, p: dict = Depends(get_profile)):
+    if not p.get("consent"):
+        raise HTTPException(403, "Accept the privacy notice first.")
+    if not body.github.strip():
+        await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {"github_username": None, "github_evidence": None}})
+        return {"ok": True, "github": None}
+    gh = parse_github_username(body.github)
+    if not gh:
+        raise HTTPException(400, "That doesn't look like a GitHub username or profile URL.")
+    evidence = await asyncio.to_thread(fetch_github_profile, gh)
+    evidence["fetched_at"] = now()
+    await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {"github_username": gh, "github_evidence": evidence}})
+    return {"ok": True, "username": gh, "github": evidence}
 
 
 @api.get("/sparks")
@@ -242,7 +258,10 @@ async def sparks():
 
 @api.put("/spark")
 async def set_spark(body: SparkIn, p: dict = Depends(get_profile)):
-    await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {"spark": body.model_dump(), "onboarded": True}})
+    if not p.get("consent") or not p.get("degree") or not p.get("university"):
+        raise HTTPException(403, "Finish the privacy notice and your details first.")
+    spark = {"title": body.title.strip(), "description": body.description, "custom": body.custom} if body.title.strip() else None
+    await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {"spark": spark, "onboarded": True}})
     return {"ok": True}
 
 
@@ -252,12 +271,9 @@ async def user_subs(uid):
 
 
 def active_contract(p, subs):
-    done = [s for s in subs if s["status"] == "done"]
-    verified = {s["contract_id"] for s in done if s["score"]["verified"]}
-    if p.get("no_repos") and "starter" not in verified and not any(s["contract_id"] != "starter" for s in done):
-        return "starter"
+    verified = {s["contract_id"] for s in subs if s["status"] == "done" and s["score"]["verified"]}
     for c in CONTRACTS:
-        if not c["starter"] and c["id"] not in verified:
+        if c["id"] not in verified:
             return c["id"]
     return CONTRACTS[-1]["id"]
 
@@ -277,10 +293,7 @@ async def overview(p: dict = Depends(get_profile)):
         mine = [s for s in done if s["contract_id"] == c["id"]]
         best = max(mine, key=lambda s: s["score"]["total"], default=None)
         state = "active" if c["id"] == act else ("verified" if best and best["score"]["verified"] else "attempted" if best else "locked")
-        if c["starter"] and not (p.get("no_repos") or best):
-            continue
-        contracts.append({"id": c["id"], "title": c["title"], "stack": c["stack"], "summary": c["summary"], "starter": c["starter"],
-                          "checks": [{"id": k["id"], "text": k["text"], "pillar": k["pillar"]} for k in c["checks"]],
+        contracts.append({"id": c["id"], "title": c["title"], "stack": c["stack"], "summary": c["summary"], "checks": [{"id": k["id"], "text": k["text"], "pillar": k["pillar"]} for k in c["checks"]],
                           "state": state, "best_total": best["score"]["total"] if best else None, "best_submission": best["id"] if best else None})
     latest = done[-1] if done else None
     running = next((s for s in reversed(subs) if s["status"] == "running"), None)
@@ -327,9 +340,8 @@ async def gap(p: dict = Depends(get_profile)):
             rows.append({"skill": sk, "status": "not_checkable", "source": None, "detail": "Wingtern cannot verify this from code."})
     claimed = set(p.get("claimed_skills", []))
     extras = [{"skill": k, **v} for k, v in proof.items() if k not in claimed]
-    starter = bool(p.get("no_repos")) and not subs
     return {"rows": rows, "extras": extras, "github": {k: ge.get(k) for k in ("ok", "error", "repo_count", "languages", "repos", "fetched_at")} if ge else None,
-            "github_username": p.get("github_username"), "starter_mission": starter, "submissions_scanned": len(subs)}
+            "github_username": p.get("github_username"), "submissions_scanned": len(subs)}
 
 
 @api.get("/contracts")
@@ -499,6 +511,8 @@ async def linkedin(sid: str, p: dict = Depends(get_profile)):
 # ---------- verified profile ----------
 @api.post("/profile/publish")
 async def publish(body: PublishIn, p: dict = Depends(get_profile)):
+    if body.public and not await db.submissions.find_one({"user_id": p["user_id"], "status": "done", "score.verified": True}, {"_id": 0, "id": 1}):
+        raise HTTPException(409, "Pass at least one viva before publishing.")
     await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {"public": body.public}})
     return {"public": body.public, "handle": p["handle"]}
 
