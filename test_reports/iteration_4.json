@@ -1,0 +1,25 @@
+{
+  "summary": "Iteration 4 retest of the iteration_3 fixes. All requested items pass. Backend: the new tests/test_iter4_dedupe_hint.py passed 7 of 7 and the iter3 regression passed 11 of 11, so 18 of 18 in total. (1) Every item in checks[] now has a 'detector' string and a 'help' list of 3 strings. (2) The demo 440becdd25d2 has 10 findings, all with plain titles, including the 3 expected ones. No title contains crud.create_item, read_items or any other code identifier. (3) POST /hint with level 3 returns penalty 0, skipped_ladder false and score.hint_penalty 0. (4) Unit tests on pipeline.dedupe: near-line, similar-title findings from different reviewers collapse to the one with the highest confidence. Findings with different titles, lines more than 4 apart, or a different file are all kept. In ground_findings, confidence below 0.4 is dropped, and so are a bad quote (-0.3) and a missing quote at 0.45 (-0.1). UI (signed in as lens1): the Inspector pillar-score-note explains the scoring. On the Hygiene and Production tabs it adds 'This is an add-on...'; Structure does not. The loading state shows 'Putting the problems into plain words...' (forced with a delayed route). /app/inspect/doesnotexist shows inspector-error 'Could not open this review. Back to Mission'. EventDetail: for the owner, a draft event shows no attend-btn but does show edit, toggle-publish and delete plus the draft-banner. A published event shows attend-btn. EventNew at 390px shows the text labels Link / Poster / Form with no horizontal overflow. The Score page (84.2, 4 pillars) and the Viva page load.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "EventNew", "issues": ["The briefing expected data-testid event-tab-poster, but the Poster tab is event-tab-image (TABS key 'image'). The label is correct. This only matters for test naming consistency."]},
+      {"screen": "Inspector", "issues": ["Production Readiness shows 25/25 next to '3 problems'. The new pillar-score-note now explains this (double-check problems cost nothing), so it is acceptable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter4_dedupe_hint.py", "/app/backend/tests/test_iter3_inspector_events.py", "/app/test_reports/pytest/iter4.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "pipeline._same_problem treats any two findings from the same reviewer that start within 4 lines as duplicates, whatever their titles. This is the old behaviour, but it can hide two different real problems that sit next to each other in one reviewer's output (for example, no auth and no validation on the same route). Consider also using the title-overlap check within a reviewer.",
+    "dedupe keeps the finding with the highest confidence, not the one in the most relevant pillar. A security issue can therefore end up under Hygiene instead of Production, depending on the LLM's confidence.",
+    "The hint endpoint is now a no-op that only records hints_seen. It could be retired once the frontend stops calling it."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter4_dedupe_hint.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% (all requested UI checks passed)"},
+  "seed_data_creation": "Created 2 TEST_iter4 events as lens1 (one draft, one published) for the EventDetail checks, then deleted both by id (200). The hint call added level 3 to hints_seen on one demo finding of lens1's 440becdd25d2. This has no score effect.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest with -n 0. Tokens come from python3 /app/memory/ctok.py <email> <Name> x: the JWT is on stdout and the single-use sign-in ticket is on stderr. The EventNew tab testids are event-tab-link, event-tab-image and event-tab-form."
+}

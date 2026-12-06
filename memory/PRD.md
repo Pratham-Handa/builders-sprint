@@ -43,6 +43,13 @@ Primary: CS/IT/BCA/MCA/B.Tech students prepping for SDE-1 internships/placements
 - Landing: lesson preview, events section, "Why not ChatGPT/Claude/Gemini" table, on-the-ground section, built-with-Emergent section, final CTA.
 - Verified by curl + Playwright screenshots (no testing agent, per user preference). Not covered: event edit after publishing (delete only), mobile pass of Learn/Events pages.
 
+## Implemented (2026-12-06, round 5: Inspector rebuilt, event edit, streaks)
+- Code-to-Viva Inspector rebuilt (`pages/Inspector.jsx`): light theme inside the app Shell, three pillar tabs (Code Structure = Core, API & DB Hygiene = Add-on, Production Readiness = Add-on) with plain-language "Quick checks" (`DETECTOR_HELP` in contracts.py) and per-problem What's wrong / Why it matters / How to fix (numbered steps). Code is hidden behind "Show me where in the code". Hint ladder and its 2-pt penalty removed. Reviewer prompts now return `problem`, `why_it_matters`, `fix_steps` in plain words; old submissions are upgraded once via `GET /submissions/:id?plain=1`. Findings under 0.4 confidence are dropped; duplicates across reviewers collapse. Scoring formula unchanged (Add-on is a label; verified status still comes only from the viva).
+- Events: owners can Edit (`/app/events/:id/edit`), Unpublish / Publish again (`POST /api/events/:id/status`), see "Your events" (`GET /api/events/mine`). Skills edits change verified-attendee badges immediately.
+- Learning streak: `learning_stats` (lessons done + day streak) on public profile card, `/app/learn` chip; demo student seeded with 4 lessons, 3-day streak.
+- Mobile pass: event import tabs labelled; Learn/Lesson/Events/Inspector checked at 390px.
+- Tested by testing agent: /app/test_reports/iteration_3.json and iteration_4.json (all passing).
+
 ## Roadmap decided with user
 1. Core (done above). 2. Wingtern Lens: DONE (video explainers not built). 3. Events: DONE (round 4).
 
