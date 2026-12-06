@@ -64,6 +64,7 @@ function App() {
               <Route path="/app/learn" element={<Learn />} />
               <Route path="/app/learn/lesson" element={<Lesson />} />
               <Route path="/app/events/new" element={<EventNew />} />
+              <Route path="/app/events/:id/edit" element={<EventNew />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, BookMarked, CheckCircle2, Sparkles } from "lucide-react";
+import { ArrowRight, BookMarked, CheckCircle2, Flame, Sparkles } from "lucide-react";
 import Shell from "@/components/wt/Shell";
 import { Mascot, Mono, SectionLabel } from "@/components/wt/ui";
 import { Input } from "@/components/ui/input";
@@ -99,6 +99,7 @@ export default function Learn() {
           </section>
           <Link data-testid="learn-back-to-build" to="/app" className="btn-ghost w-full">Back to my repo <ArrowRight className="h-4 w-4" /></Link>
           <p className="flex items-center gap-2 text-xs text-navy-500"><BookMarked className="h-4 w-4 shrink-0" />Repeat lessons open instantly. <Mono>{done.length}</Mono> finished.</p>
+          {home.stats?.streak_days > 0 && <p data-testid="learn-streak" className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-sun px-3 py-1 text-sm font-bold"><Flame className="h-4 w-4" />{home.stats.streak_days}-day streak</p>}
         </aside>
       </div>
     </Shell>

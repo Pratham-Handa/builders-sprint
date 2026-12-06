@@ -48,7 +48,7 @@ export default function Score() {
 
         <aside className="space-y-4">
           <div data-testid="pillar-breakdown" className="space-y-4 rounded-2xl border-2 border-ink bg-white p-6">
-            <SectionLabel>Four pillars</SectionLabel>
+            <SectionLabel>Four pillars · Structure and Viva are core, the rest are add-ons</SectionLabel>
             {Object.keys(PILLAR_LABELS).map((k) => (
               <PillarBar key={k} id={k} label={PILLAR_LABELS[k]} points={sc.pillars[k]} verified={k === "viva" && v} pending={k === "viva" && !s.viva.complete} />
             ))}
@@ -66,8 +66,8 @@ export default function Score() {
       </div>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        <Link data-testid="open-inspector-btn" to={`/app/inspect/${id}`} className="group card-lift flex items-center justify-between rounded-2xl border-2 border-ink bg-obsidian p-6 text-white">
-          <div><p className="font-display text-lg font-semibold">Open the Code-to-Viva Inspector</p><p className="mt-1 text-sm text-slate-400">{s.findings.length} findings · <Mono>{s.gate.verified}</Mono> verified · <Mono>{s.gate.unverified}</Mono> unverified</p></div>
+        <Link data-testid="open-inspector-btn" to={`/app/inspect/${id}`} className="group card-lift flex items-center justify-between rounded-2xl border-2 border-ink bg-sun p-6">
+          <div><p className="font-display text-lg font-semibold">Open the Code-to-Viva Inspector</p><p className="mt-1 text-sm text-ink/70">{s.findings.length} problems explained in plain words, grouped by pillar</p></div>
           <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
         </Link>
         <Link data-testid="open-viva-btn" to={`/app/viva/${id}`} className="group card-lift flex items-center justify-between rounded-2xl border-2 border-ink bg-white p-6">

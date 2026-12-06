@@ -7,7 +7,7 @@ import { errMsg } from "@/lib/api";
 
 const STEPS = [
   { path: (s) => `/app/score/${s}`, title: "The score", text: "One honest number out of 100, split into four pillars. Unverified work is capped at 60 until the viva is passed. This sample student passed, so it is verified." },
-  { path: (s) => `/app/inspect/${s}`, title: "The inspector", text: "Every finding cites a real file and line, with a confidence level. Low confidence stays unverified. Hints are free in order; skipping to the fix costs points." },
+  { path: (s) => `/app/inspect/${s}`, title: "The inspector", text: "Every problem is explained in plain words: what is wrong, why it matters and how to fix it. The code is one click away if you want it." },
   { path: (s) => `/app/viva/${s}`, title: "The viva", text: "A map of the project as colour blocks. Students tap the right block and explain why they chose their approach. The replay below shows every question and what to study." },
   { path: () => "/app/profile", title: "Profile and share card", text: "Publish a verified page by link, then share an image card to LinkedIn or WhatsApp. Only verified work ever appears." },
 ];

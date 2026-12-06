@@ -12,7 +12,9 @@ export const SkillPills = ({ skills }) => (
 export default function Events() {
   const api = usePublicApi();
   const [list, setList] = useState(null);
+  const [mine, setMine] = useState([]);
   useEffect(() => { api.get("/events").then(setList).catch(() => setList([])); }, [api]);
+  useEffect(() => { if (api.isSignedIn) api.get("/events/mine").then(setMine).catch(() => {}); }, [api]);
   return (
     <div className="min-h-screen bg-[#FFFEFA] font-body text-ink">
       <PublicHeader />
@@ -46,6 +48,19 @@ export default function Events() {
             </li>
           ))}
         </ul>
+        {mine.length > 0 && (
+          <section data-testid="my-events" className="mt-10">
+            <SectionLabel>Your events</SectionLabel>
+            <ul className="mt-3 space-y-2">
+              {mine.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-ink bg-white p-3">
+                  <Link data-testid={`my-event-${e.id}`} to={`/events/${e.id}`} className="font-semibold hover:underline">{e.title}</Link>
+                  <span className="flex items-center gap-3 text-sm"><span className={`rounded-full border-2 border-ink px-2 py-0.5 text-xs font-bold ${e.status === "published" ? "bg-signal" : "bg-sun"}`}>{e.status === "published" ? "Public" : "Unpublished"}</span><Link to={`/app/events/${e.id}/edit`} className="font-semibold underline underline-offset-4">Edit</Link></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {list && list.length === 0 && <p className="mt-8 text-navy-500">No events yet. Be the first to add one.</p>}
       </main>
     </div>

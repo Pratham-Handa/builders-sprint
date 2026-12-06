@@ -77,6 +77,24 @@ def concept_title(raw):
     return c[0] if c else raw.strip()
 
 
+async def learning_stats(db, uid):
+    from datetime import datetime, timedelta, timezone
+    items = await db.lesson_progress.find({"user_id": uid, "state": "done"}, {"_id": 0, "done_at": 1, "updated_at": 1}).to_list(500)
+    days = set()
+    for i in items:
+        try:
+            days.add(datetime.fromisoformat(i.get("done_at") or i["updated_at"]).date())
+        except Exception:
+            pass
+    today = datetime.now(timezone.utc).date()
+    d = today if today in days else today - timedelta(days=1)
+    streak = 0
+    while d in days:
+        streak += 1
+        d -= timedelta(days=1)
+    return {"lessons_done": len(items), "streak_days": streak}
+
+
 def make_router(db, get_profile, now):
     r = APIRouter(prefix="/api/learn")
 
@@ -104,7 +122,7 @@ def make_router(db, get_profile, now):
     async def home(p: dict = Depends(get_profile)):
         items = await db.lesson_progress.find({"user_id": p["user_id"]}, {"_id": 0, "user_id": 0}).sort("updated_at", -1).to_list(50)
         return {"learn": p.get("learn"), "interests": INTERESTS, "concepts": [{"id": k, "title": v[0], "blurb": v[1]} for k, v in CONCEPTS.items()],
-                "suggested": await suggestions(p), "progress": items}
+                "suggested": await suggestions(p), "progress": items, "stats": await learning_stats(db, p["user_id"])}
 
     @r.post("/lesson")
     async def lesson(body: LessonIn, p: dict = Depends(get_profile)):
@@ -136,7 +154,7 @@ def make_router(db, get_profile, now):
     async def progress(body: ProgressIn, p: dict = Depends(get_profile)):
         title = concept_title(body.concept)
         key = hashlib.sha1(f"{slug(title)}|{slug(body.interest)}|{body.depth}".encode()).hexdigest()[:20]
-        res = await db.lesson_progress.update_one({"user_id": p["user_id"], "key": key}, {"$set": {"state": body.state, "correct": body.correct, "updated_at": now()}})
+        res = await db.lesson_progress.update_one({"user_id": p["user_id"], "key": key}, {"$set": {"state": body.state, "correct": body.correct, "updated_at": now(), **({"done_at": now()} if body.state == "done" else {})}})
         if not res.matched_count:
             raise HTTPException(404, "Open the lesson first.")
         return {"ok": True}

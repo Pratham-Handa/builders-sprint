@@ -1,31 +1,32 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { UserButton } from "@clerk/react";
-import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Lightbulb, BookOpen, Wrench, Lock, MessageSquareQuote } from "lucide-react";
-import { Logo, Mono, ConfidencePill } from "@/components/wt/ui";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, MessageSquareQuote, Minus, X } from "lucide-react";
+import Shell from "@/components/wt/Shell";
+import { Mascot, Mono, SectionLabel } from "@/components/wt/ui";
 import { useAppData } from "@/lib/appdata";
-import { errMsg } from "@/lib/api";
 
-const SEV = { critical: "text-red-400", major: "text-sun", minor: "text-slate-400" };
-const LADDER = [
-  { level: 1, label: "Nudge", icon: Lightbulb, key: "nudge", cost: "Free" },
-  { level: 2, label: "Explain", icon: BookOpen, key: "explanation", cost: "Free" },
-  { level: 3, label: "Fix", icon: Wrench, key: "fix", cost: "Free after steps 1 and 2" },
+const PILLARS = [
+  { id: "structure", label: "Code Structure", tag: "Core", blurb: "Can another person read and change your project without getting lost?" },
+  { id: "hygiene", label: "API & DB Hygiene", tag: "Add-on", blurb: "Does your app treat user data and the database safely?" },
+  { id: "production", label: "Production Readiness", tag: "Add-on", blurb: "Will it keep working once real people use it?" },
 ];
+const SEV = { critical: ["Serious", "bg-red-100 text-red-800 border-red-300"], major: ["Worth fixing", "bg-sun/50 text-ink border-ink/40"], minor: ["Small", "bg-navy-50 text-navy-700 border-navy-200"] };
+const CK = { pass: [Check, "text-signal-dark"], partial: [Minus, "text-[#8A5A00]"], fail: [X, "text-red-600"] };
 
-function CodePane({ f }) {
+const clean = (t) => (t || "").replace(/```[\s\S]*?```/g, " ").replace(/`/g, "").replace(/\s+/g, " ").trim();
+
+function Code({ f }) {
   return (
-    <div data-testid="code-pane" className="overflow-hidden rounded-lg border border-obsidian-600 bg-obsidian-800">
-      <div className="flex items-center justify-between border-b border-obsidian-600 px-4 py-2.5">
-        <span data-testid="code-file-path" className="truncate font-mono text-xs text-slate-300">{f.file}</span>
-        <Mono className="shrink-0 pl-3 text-xs text-slate-400">L{f.line_start}{f.line_end > f.line_start ? `-${f.line_end}` : ""}</Mono>
+    <div data-testid="code-pane" className="overflow-hidden rounded-xl border-2 border-ink/20 bg-navy-50">
+      <div className="flex items-center justify-between gap-3 border-b-2 border-ink/10 bg-white px-4 py-2">
+        <span data-testid="code-file-path" className="truncate font-mono text-xs">{f.file}</span>
+        <Mono className="shrink-0 text-xs text-navy-500">line {f.line_start}{f.line_end > f.line_start ? `-${f.line_end}` : ""}</Mono>
       </div>
-      <pre className="overflow-x-auto py-3 font-mono text-[13px] leading-6">
+      <pre className="overflow-x-auto py-2 font-mono text-[13px] leading-6">
         {f.snippet.map((l) => (
-          <div key={l.n} className={`flex border-l-2 pr-4 ${l.hl ? "border-sun bg-sun/15" : "border-transparent"}`}>
-            <span className="w-12 shrink-0 select-none pr-3 text-right text-slate-600">{l.n}</span>
-            <code className={l.hl ? "text-slate-100" : "text-slate-400"}>{l.text || " "}</code>
+          <div key={l.n} className={`flex border-l-4 pr-4 ${l.hl ? "border-sun bg-sun/30" : "border-transparent"}`}>
+            <span className="w-11 shrink-0 select-none pr-3 text-right text-navy-300">{l.n}</span>
+            <code className={l.hl ? "text-ink" : "text-navy-500"}>{l.text || " "}</code>
           </div>
         ))}
       </pre>
@@ -33,116 +34,137 @@ function CodePane({ f }) {
   );
 }
 
+function Problem({ f, index, total, onPrev, onNext, vivaTo }) {
+  const [code, setCode] = useState(false);
+  useEffect(() => setCode(false), [f.id]);
+  const [sev, cls] = SEV[f.severity] || SEV.minor;
+  return (
+    <article data-testid="problem-panel" className="card-ink bg-white p-5 sm:p-7">
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <span className={`rounded-full border-2 px-2.5 py-0.5 ${cls}`}>{sev}</span>
+        <span data-testid="certainty-chip" className={`rounded-full border-2 px-2.5 py-0.5 ${f.verified ? "border-signal bg-signal/20" : "border-dashed border-ink/40 text-navy-500"}`}>{f.verified ? "We're confident" : "We think so, double-check"}</span>
+        <Mono className="text-navy-500">{index + 1} of {total}</Mono>
+      </div>
+      <h2 data-testid="problem-title" className="mt-3 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{f.title}</h2>
+      <section className="mt-5"><SectionLabel>What's wrong</SectionLabel><p data-testid="problem-text" className="mt-1.5 text-[17px] leading-relaxed">{clean(f.problem)}</p></section>
+      <section className="mt-5 rounded-xl border-2 border-dashed border-ink/30 bg-sun-soft p-4"><SectionLabel>Why it matters</SectionLabel><p data-testid="problem-why" className="mt-1.5 leading-relaxed">{clean(f.why_it_matters)}</p></section>
+      <section className="mt-5">
+        <SectionLabel>How to fix it</SectionLabel>
+        {f.fix_steps.length > 0 ? (
+          <ol data-testid="problem-fix-steps" className="mt-2 space-y-2">
+            {f.fix_steps.map((t, i) => <li key={i} className="flex gap-3"><Mono className="grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 border-ink bg-sun text-xs font-bold">{i + 1}</Mono><span className="leading-relaxed">{t}</span></li>)}
+          </ol>
+        ) : <p data-testid="problem-fix-steps" className="mt-1.5 leading-relaxed">{clean(f.fix)}</p>}
+      </section>
+      <button data-testid="show-code-btn" onClick={() => setCode(!code)} className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4">
+        {code ? "Hide the code" : "Show me where in the code"}<ChevronDown className={`h-4 w-4 transition-transform ${code ? "rotate-180" : ""}`} />
+      </button>
+      {code && <div className="mt-3 space-y-2"><Code f={f} />{f.grounding_note && <p className="text-xs text-navy-500">Note: {f.grounding_note}</p>}</div>}
+      {f.questions?.length > 0 && (
+        <section data-testid="viva-preview" className="mt-6 border-t-2 border-dashed border-ink/20 pt-4">
+          <SectionLabel><MessageSquareQuote className="mr-1 inline h-3.5 w-3.5" />Be ready to explain</SectionLabel>
+          <ul className="mt-2 space-y-1.5 text-[15px] text-navy-700">{f.questions.map((q, i) => <li key={i} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 bg-ink" />{q}</li>)}</ul>
+        </section>
+      )}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/10 pt-4">
+        <div className="flex gap-2">
+          <button data-testid="finding-prev-btn" disabled={index === 0} onClick={onPrev} className="btn-ghost !py-1.5 text-sm disabled:opacity-40">Previous</button>
+          <button data-testid="finding-next-btn" disabled={index === total - 1} onClick={onNext} className="btn-ghost !py-1.5 text-sm disabled:opacity-40">Next problem</button>
+        </div>
+        <Link data-testid="inspector-to-viva-btn" to={vivaTo} className="btn-sun">Go to viva <ArrowRight className="h-4 w-4" /></Link>
+      </div>
+    </article>
+  );
+}
+
+function Checks({ checks }) {
+  if (!checks.length) return null;
+  return (
+    <ul data-testid="checks-list" className="space-y-2.5">
+      {checks.map((c) => {
+        const [I, cls] = CK[c.status];
+        const h = c.help;
+        return (
+          <li key={c.id} data-testid={`check-${c.id}`} className="flex gap-3 text-sm">
+            <I className={`mt-0.5 h-4 w-4 shrink-0 ${cls}`} />
+            <div>
+              <p className="font-semibold">{c.text}</p>
+              {c.status === "pass" ? <p className="text-navy-500">{h ? h[0] : c.note}</p> : <p className="text-navy-700"><b>Why it matters:</b> {h ? h[1] : c.note} <b className="ml-1">Fix:</b> {h ? h[2] : ""}</p>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function Inspector() {
   const { id } = useParams();
-  const { api, reload } = useAppData();
+  const { api } = useAppData();
   const [s, setS] = useState(null);
+  const [pillar, setPillar] = useState("structure");
   const [sel, setSel] = useState(0);
-  const [confirm, setConfirm] = useState(false);
-  useEffect(() => { api.get(`/submissions/${id}`).then(setS); }, [api, id]);
-  useEffect(() => setConfirm(false), [sel]);
-  if (!s) return <div className="min-h-screen bg-obsidian" />;
-  const f = s.findings[sel];
-
-  const reveal = async (level) => {
-    try {
-      const r = await api.post(`/submissions/${id}/hint`, { finding_id: f.id, level });
-      setS(r);
-      setConfirm(false);
-      if (r.skipped_ladder) toast.warning("Skipped the ladder: −2 pts. Work up from the nudge next time.");
-      reload();
-    } catch (e) { toast.error(errMsg(e)); }
-  };
-  const click = (level) => {
-    const seen = f.hints_seen || [];
-    if (seen.includes(level)) return;
-    if (level === 3 && !(seen.includes(1) && seen.includes(2))) return setConfirm(true);
-    reveal(level);
-  };
-
+  const detail = useRef(null);
+  useEffect(() => { api.get(`/submissions/${id}?plain=1`).then(setS); }, [api, id]);
+  useEffect(() => setSel(0), [pillar]);
+  const list = useMemo(() => (s ? s.findings.filter((f) => f.reviewer === pillar) : []), [s, pillar]);
+  if (!s) return <Shell><div data-testid="inspector-loading" className="mx-auto max-w-md py-10 text-center"><Mascot className="mx-auto h-32 w-32" scanning /><p className="mt-3 font-semibold">Putting the problems into plain words...</p><p className="text-sm text-navy-500">Older reviews take a few seconds the first time.</p></div></Shell>;
+  const f = list[sel];
+  const P = PILLARS.find((x) => x.id === pillar);
+  const pick = (i) => { setSel(i); if (window.innerWidth < 1024) setTimeout(() => detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+  const checks = s.checks.filter((c) => c.pillar === pillar);
   return (
-    <div className="min-h-screen bg-obsidian font-body text-slate-200">
-      <header className="flex h-14 items-center justify-between border-b border-obsidian-600 px-4 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Logo dark to="/app" />
-          <Link data-testid="inspector-back-link" to={`/app/score/${id}`} className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-white"><ArrowLeft className="h-4 w-4" />Score <Mono className="text-signal">{s.score.total}</Mono></Link>
+    <Shell>
+      <Link data-testid="inspector-back-link" to={`/app/score/${id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-ink"><ArrowLeft className="h-4 w-4" />Back to score <Mono>{s.score.total}</Mono></Link>
+      <div className="mt-4 flex items-center gap-4 rise">
+        <Mascot className="hidden h-20 w-20 shrink-0 sm:block" />
+        <div>
+          <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl">What to fix, and why</h1>
+          <p className="mt-1 max-w-2xl text-navy-500">Pick an area. Every problem is explained in plain words first. The code is there only if you want to look.</p>
         </div>
-        <UserButton />
-      </header>
+      </div>
 
-      {s.findings.length === 0 ? (
-        <p className="p-10 text-slate-400">No findings were produced for this repo.</p>
-      ) : (
-        <div className="mx-auto max-w-7xl p-4 sm:p-6">
-          <div data-testid="finding-tabs" className="flex gap-2 overflow-x-auto pb-3">
-            {s.findings.map((x, i) => (
-              <button key={x.id} data-testid={`finding-tab-${x.id}`} onClick={() => setSel(i)}
-                className={`flex shrink-0 items-center gap-2 rounded-md border px-3 py-1.5 text-left text-xs transition-colors ${i === sel ? "border-sun bg-obsidian-700 text-white" : "border-obsidian-600 text-slate-400 hover:border-slate-500"}`}>
-                <span className={`h-2 w-2 rounded-full ${x.verified ? "bg-signal" : "bg-slate-400"}`} />
-                <Mono>{x.id}</Mono><span className="max-w-[180px] truncate">{x.title}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-4">
-              <CodePane f={f} />
-              {f.grounding_note && <p className="font-mono text-xs text-slate-300">Grounding note: {f.grounding_note}</p>}
-              <p className="text-xs text-slate-400">Snippet is read from your repo at the cited lines, not generated by the model.</p>
-            </div>
-
-            <div className="min-w-0 space-y-6" data-testid="finding-panel">
-              <div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <ConfidencePill testid="confidence-pill" confidence={f.confidence} verified={f.verified} />
-                  <Mono className={`text-xs uppercase ${SEV[f.severity]}`}>{f.severity}</Mono>
-                  <Mono className="text-xs uppercase text-slate-400">{f.reviewer}</Mono>
-                </div>
-                <h2 data-testid="finding-title" className="mt-3 font-display text-3xl font-extrabold leading-tight text-white">{f.title}</h2>
-                {!f.verified && <p className="mt-2 text-sm text-slate-300">Below the 70% confidence bar, so this is shown as unverified. It does not cost you points.</p>}
+      <div data-testid="pillar-tabs" className="mt-6 grid gap-3 sm:grid-cols-3">
+        {PILLARS.map((x) => {
+          const n = s.findings.filter((q) => q.reviewer === x.id).length;
+          const passed = s.checks.filter((c) => c.pillar === x.id && c.status === "pass").length;
+          const all = s.checks.filter((c) => c.pillar === x.id).length;
+          return (
+            <button key={x.id} data-testid={`pillar-tab-${x.id}`} onClick={() => setPillar(x.id)} className={`card-ink card-lift p-4 text-left ${pillar === x.id ? "bg-sun" : "bg-white"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-lg font-bold">{x.label}</span>
+                <span className={`rounded-full border-2 border-ink px-2 py-0.5 text-[11px] font-bold ${x.tag === "Core" ? "bg-ink text-white" : "bg-white"}`}>{x.tag}</span>
               </div>
+              <p className="mt-1 text-sm text-ink/70">{x.blurb}</p>
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 text-sm font-semibold"><Mono>{s.score.pillars[x.id]}/25</Mono><span>{n} {n === 1 ? "problem" : "problems"}</span>{all > 0 && <span className="text-ink/70">{passed}/{all} checks passed</span>}</p>
+            </button>
+          );
+        })}
+      </div>
+      {P.tag === "Add-on" && <p data-testid="addon-note" className="mt-3 text-sm text-navy-500">This is an add-on. It adds points, but your verified status comes from Code Structure and the viva.</p>}
 
-              <div data-testid="hint-ladder" className="space-y-2">
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-slate-400">Hint ladder</p>
-                {LADDER.map((L) => {
-                  const seen = (f.hints_seen || []).includes(L.level);
-                  return (
-                    <div key={L.level} className="rounded-lg border border-obsidian-600 bg-obsidian-800">
-                      <button data-testid={`hint-level-${L.level}`} onClick={() => click(L.level)} disabled={seen}
-                        className="flex w-full items-center justify-between px-4 py-3 text-left text-sm disabled:cursor-default">
-                        <span className="flex items-center gap-2.5 font-medium text-white"><L.icon className="h-4 w-4 text-slate-400" /><Mono className="text-xs text-slate-400">0{L.level}</Mono>{L.label}</span>
-                        {seen ? <span className="font-mono text-xs text-signal">REVEALED</span> : <span className="flex items-center gap-1.5 text-xs text-slate-400"><Lock className="h-3 w-3" />{L.cost}</span>}
-                      </button>
-                      {seen && <div data-testid={`hint-text-${L.level}`} className="whitespace-pre-wrap border-t border-obsidian-600 px-4 py-3 text-sm leading-relaxed text-slate-300">{f[L.key]}</div>}
-                      {L.level === 3 && confirm && !seen && (
-                        <div data-testid="skip-ladder-confirm" className="flex items-center justify-between gap-3 border-t border-obsidian-600 bg-sun/15 px-4 py-3 text-xs text-sun">
-                          <span>Jumping to the fix costs 2 pts. Take the nudge first and it's free.</span>
-                          <button data-testid="skip-ladder-confirm-btn" onClick={() => reveal(3)} className="shrink-0 rounded border border-sun px-2.5 py-1 font-semibold hover:bg-sun/20">Show fix anyway</button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+      {checks.length > 0 && <section className="mt-6 card-ink bg-white p-5"><SectionLabel>Quick checks · {P.label}</SectionLabel><div className="mt-3"><Checks checks={checks} /></div></section>}
 
-              <div data-testid="viva-preview">
-                <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.14em] text-slate-400"><MessageSquareQuote className="h-3.5 w-3.5" />A reviewer would ask</p>
-                <ul className="mt-3 space-y-2">
-                  {f.questions.map((q, i) => <li key={i} className="rounded-lg border border-obsidian-600 px-4 py-3 text-sm leading-relaxed text-slate-300">{q}</li>)}
-                </ul>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-obsidian-600 pt-4">
-                <div className="flex gap-2">
-                  <button data-testid="finding-prev-btn" disabled={sel === 0} onClick={() => setSel(sel - 1)} className="rounded-md border border-obsidian-600 px-3 py-1.5 text-sm text-slate-300 disabled:opacity-30">Prev</button>
-                  <button data-testid="finding-next-btn" disabled={sel === s.findings.length - 1} onClick={() => setSel(sel + 1)} className="rounded-md border border-obsidian-600 px-3 py-1.5 text-sm text-slate-300 disabled:opacity-30">Next</button>
-                </div>
-                <Link data-testid="inspector-to-viva-btn" to={`/app/viva/${id}`} className="btn-sun">Go to viva <ArrowRight className="h-4 w-4" /></Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+        {list.length === 0 ? (
+          <div data-testid="no-problems" className="card-ink flex items-center gap-4 bg-white p-6 lg:col-span-2"><Mascot className="h-16 w-16 shrink-0" /><p><b>No problems found in this area.</b> <span className="text-navy-500">Nothing to fix here. Check the quick checks above, then head to the viva.</span></p></div>
+        ) : (
+          <>
+            <ul data-testid="problem-list" className="space-y-2">
+              {list.map((x, i) => (
+                <li key={x.id}>
+                  <button data-testid={`problem-item-${x.id}`} onClick={() => pick(i)} className={`w-full rounded-xl border-2 border-ink p-3 text-left transition-colors ${i === sel ? "bg-sun" : "bg-white hover:bg-sun-soft"}`}>
+                    <span className="flex items-center gap-2 text-[11px] font-bold"><span className={`rounded-full border px-2 py-0.5 ${SEV[x.severity]?.[1]}`}>{SEV[x.severity]?.[0]}</span>{!x.verified && <span className="text-navy-500">double-check</span>}</span>
+                    <span className="mt-1 block font-semibold leading-snug">{x.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div ref={detail} className="min-w-0 scroll-mt-20">{f && <Problem f={f} index={sel} total={list.length} onPrev={() => setSel(sel - 1)} onNext={() => setSel(sel + 1)} vivaTo={`/app/viva/${id}`} />}</div>
+          </>
+        )}
+      </div>
+      {list.length === 0 && <Link data-testid="inspector-to-viva-btn" to={`/app/viva/${id}`} className="btn-sun mt-5">Go to viva <ArrowRight className="h-4 w-4" /></Link>}
+    </Shell>
   );
 }

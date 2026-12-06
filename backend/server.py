@@ -25,7 +25,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 from analyzer import RepoError, fetch_repo, parse_repo_url, parse_structure  # noqa: E402
 from clerk_auth import clerk_router, require_user  # noqa: E402
-from contracts import CONTRACT_BY_ID, CONTRACTS, INTERNSHIP_BENCHMARK, PILLAR_LABELS, SPARKS, UNVERIFIED_CAP, VIVA_PASS  # noqa: E402
+from contracts import CONTRACT_BY_ID, CONTRACTS, DETECTOR_HELP, INTERNSHIP_BENCHMARK, PILLAR_LABELS, SPARKS, UNVERIFIED_CAP, VIVA_PASS  # noqa: E402
 from llm import llm_json, llm_text  # noqa: E402
 import events as events_mod  # noqa: E402
 import learn as learn_mod  # noqa: E402
@@ -97,16 +97,14 @@ def public_sub(s, hide_user=True):
     s = {k: v for k, v in s.items() if k not in ("_id", "user_id", "skill_evidence")}
     out = []
     for f in s.get("findings", []):
-        seen = f.get("hints_seen", [])
-        g = {k: v for k, v in f.items() if k not in ("nudge", "explanation", "fix")}
-        if 1 in seen:
-            g["nudge"] = f["nudge"]
-        if 2 in seen:
-            g["explanation"] = f["explanation"]
-        if 3 in seen:
-            g["fix"] = f["fix"]
+        g = dict(f)
+        g["problem"] = g.get("problem") or g.get("title")
+        g["why_it_matters"] = g.get("why_it_matters") or g.get("explanation", "")
+        g["fix_steps"] = g.get("fix_steps") or []
         out.append(g)
     s["findings"] = out
+    detectors = {c["id"]: c["detector"] for c in CONTRACT_BY_ID[s["contract_id"]]["checks"]} if s.get("contract_id") in CONTRACT_BY_ID else {}
+    s["checks"] = [{**c, "help": DETECTOR_HELP.get(c.get("detector") or detectors.get(c["id"]))} for c in s.get("checks", [])]
     if s.get("viva", {}).get("map") is not None:
         s["viva"] = public_viva(s["viva"])
     return s
@@ -465,9 +463,34 @@ async def decorate(s, uid):
     return out
 
 
+PLAIN_SYSTEM = ("You rewrite code-review findings for a student who finds code intimidating. For each finding give: problem (ONE plain sentence, max 22 words), "
+                "why_it_matters (1-2 sentences about real users or their project), fix_steps (2-4 short plain steps, no code blocks, define technical words in brackets). "
+                'Output JSON: {"items":[{"id":str,"problem":str,"why_it_matters":str,"fix_steps":[str]}]}')
+
+
+async def ensure_plain(s):
+    todo = [f for f in s.get("findings", []) if not f.get("problem")]
+    if not todo:
+        return s
+    brief = [{"id": f["id"], "title": f["title"], "file": f["file"], "explanation": f["explanation"], "fix": f["fix"][:500]} for f in todo]
+    try:
+        out = await llm_json(PLAIN_SYSTEM, json.dumps(brief))
+    except Exception:
+        return s
+    by = {i.get("id"): i for i in out.get("items", []) if isinstance(i, dict)}
+    for f in todo:
+        i = by.get(f["id"])
+        if i and i.get("problem"):
+            f["problem"], f["why_it_matters"] = str(i["problem"])[:300], str(i.get("why_it_matters") or "")[:500]
+            f["fix_steps"] = [str(x)[:300] for x in (i.get("fix_steps") or [])][:5]
+    await db.submissions.update_one({"id": s["id"]}, {"$set": {"findings": s["findings"]}})
+    return s
+
+
 @api.get("/submissions/{sid}")
-async def get_submission(sid: str, p: dict = Depends(get_profile)):
-    return await decorate(await load_sub(sid, p["user_id"]), p["user_id"])
+async def get_submission(sid: str, plain: bool = False, p: dict = Depends(get_profile)):
+    s = await load_sub(sid, p["user_id"])
+    return await decorate(await ensure_plain(s) if plain else s, p["user_id"])
 
 
 @api.post("/submissions/{sid}/hint")
@@ -626,6 +649,7 @@ async def public_profile(handle: str):
                         "commit": s.get("sha"), "commit_url": f"{s['repo_url']}/commit/{s['sha']}" if s.get("sha") else None,
                         "verified_at": s.get("finished_at"), "verified_findings": sum(f["verified"] for f in s["findings"])} for c, s in best.items()],
         "history": [{"at": s.get("finished_at"), "total": s["score"]["total"], "contract": CONTRACT_BY_ID[s["contract_id"]]["title"]} for s in subs],
+        "learning": await learn_mod.learning_stats(db, p["user_id"]),
         "note": "Scores use seeded sample weights and an unvalidated benchmark. Verified means the student passed a code viva on this repo.",
     }
 
@@ -662,6 +686,11 @@ async def seed_demo():
         "consent": {"age_confirmed": True, "privacy_accepted": True, "at": now(), "notice_version": "2026-12-v1"},
         "spark": {"title": "Full-stack template study", "description": "Sample data for the demo.", "custom": True}, "onboarded": True, "public": True}}, upsert=True)
     await db.submissions.replace_one({"id": "demo-seed-sub"}, demo_submission(DEMO_UID, "demo-seed-sub"), upsert=True)
+    plain = {f["id"]: {k: f[k] for k in ("problem", "why_it_matters", "fix_steps")} for f in json.loads((ROOT_DIR / "demo_seed.json").read_text())["findings"]}
+    async for d in db.submissions.find({"demo": True, "id": {"$ne": "demo-seed-sub"}}, {"_id": 0, "id": 1, "findings": 1}):
+        for f in d["findings"]:
+            f.update(plain.get(f["id"], {}))
+        await db.submissions.update_one({"id": d["id"]}, {"$set": {"findings": d["findings"]}})
 
 
 async def seed_demo_event():
@@ -670,6 +699,10 @@ async def seed_demo_event():
         "title": "Backend Basics Night (sample event)", "description": "A relaxed evening on building and defending a small FastAPI service. Sample event so you can see how verified attendees appear.",
         "starts_at": "2026-12-20 17:00 IST", "location": "Online", "url": "", "skills": ["Python", "FastAPI", "Docker"], "created_at": now()}}, upsert=True)
     await db.event_attendees.update_one({"event_id": "sample-meetup", "user_id": DEMO_UID}, {"$setOnInsert": {"at": now()}}, upsert=True)
+    from datetime import timedelta
+    for n, (key, title) in enumerate([("demo-l1", "Authentication vs authorization"), ("demo-l2", "Input validation"), ("demo-l3", "Why a database layer"), ("demo-l4", "Error handling")]):
+        t = (datetime.now(timezone.utc) - timedelta(days=min(n, 2))).isoformat()
+        await db.lesson_progress.update_one({"user_id": DEMO_UID, "key": key}, {"$set": {"state": "done", "done_at": t, "updated_at": t, "concept": title, "title": title, "interest": "Cricket", "depth": "quick"}}, upsert=True)
 
 
 @api.post("/demo/load")

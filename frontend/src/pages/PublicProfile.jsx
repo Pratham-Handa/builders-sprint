@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import axios from "axios";
-import { ShieldCheck, GitCommit } from "lucide-react";
+import { ShieldCheck, GitCommit, Flame } from "lucide-react";
+import { Mascot } from "@/components/wt/ui";
 import { Logo, Mono, SectionLabel, PillarBar, PILLAR_LABELS } from "@/components/wt/ui";
 import { API } from "@/lib/api";
 import { ShareBar } from "@/components/wt/ShareBar";
@@ -50,6 +51,15 @@ export default function PublicProfile() {
           </section>
         </div>
 
+        {p.learning?.lessons_done > 0 && (
+          <section data-testid="learning-card" className="mt-8 flex items-center gap-4 rounded-2xl border-2 border-ink bg-sun-soft p-5">
+            <Mascot className="h-16 w-16 shrink-0" />
+            <div>
+              <SectionLabel>Keeps learning</SectionLabel>
+              <p className="mt-1 text-lg font-semibold"><Mono data-testid="lessons-done">{p.learning.lessons_done}</Mono> lessons completed{p.learning.streak_days > 0 && <span data-testid="streak-chip" className="ml-3 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun px-2.5 py-0.5 text-sm"><Flame className="h-4 w-4" />{p.learning.streak_days}-day streak</span>}</p>
+            </div>
+          </section>
+        )}
         <section className="mt-8 rounded-2xl border-2 border-ink bg-white p-6">
           <SectionLabel>Score history</SectionLabel>
           <div className="mt-4 flex h-28 items-end gap-2" data-testid="score-history">

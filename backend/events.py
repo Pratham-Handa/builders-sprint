@@ -31,6 +31,10 @@ class EventIn(BaseModel):
     source: str = Field(default="form", pattern="^(form|link|image)$")
 
 
+class StatusIn(BaseModel):
+    published: bool
+
+
 class LinkIn(BaseModel):
     url: str = Field(min_length=8, max_length=400)
 
@@ -158,6 +162,18 @@ def make_router(db, get_profile, optional_uid, now):
         await db.event_attendees.delete_many({"event_id": eid})
         return {"ok": True}
 
+    @r.get("/mine")
+    async def mine(p: dict = Depends(get_profile)):
+        evs = await db.events.find({"owner_id": p["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(100)
+        return [await shape(e, p["user_id"]) for e in evs]
+
+    @r.post("/{eid}/status")
+    async def set_status(eid: str, body: StatusIn, p: dict = Depends(get_profile)):
+        res = await db.events.update_one({"id": eid, "owner_id": p["user_id"]}, {"$set": {"status": "published" if body.published else "draft"}})
+        if not res.matched_count:
+            raise HTTPException(404, "Event not found.")
+        return {"status": "published" if body.published else "draft"}
+
     @r.get("")
     async def listing(uid: Optional[str] = Depends(optional_uid)):
         evs = await db.events.find({"status": "published"}, {"_id": 0}).sort("created_at", -1).to_list(100)
@@ -166,13 +182,13 @@ def make_router(db, get_profile, optional_uid, now):
     @r.get("/{eid}")
     async def one(eid: str, uid: Optional[str] = Depends(optional_uid)):
         e = await db.events.find_one({"id": eid}, {"_id": 0})
-        if not e:
+        if not e or (e.get("status") != "published" and e.get("owner_id") != uid):
             raise HTTPException(404, "Event not found.")
         return await shape(e, uid, True)
 
     @r.post("/{eid}/attend")
     async def attend(eid: str, p: dict = Depends(get_profile)):
-        if not await db.events.find_one({"id": eid}, {"_id": 1}):
+        if not await db.events.find_one({"id": eid, "status": "published"}, {"_id": 1}):
             raise HTTPException(404, "Event not found.")
         key = {"event_id": eid, "user_id": p["user_id"]}
         if await db.event_attendees.find_one(key):

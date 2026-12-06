@@ -8,9 +8,9 @@ from contracts import (CONTRACT_BY_ID, CONTRACTS, INTERNSHIP_BENCHMARK, PILLAR_L
 from llm import llm_json
 
 REVIEWERS = {
-    "structure": "CODE STRUCTURE: separation of concerns, route/handler organisation, model design, naming, duplication, dead code, function size.",
-    "hygiene": "API and DB HYGIENE: input validation, auth checks on routes, injection risks (SQL/NoSQL), password handling, status codes, query patterns, N+1, secrets handling.",
-    "production": "PRODUCTION READINESS: configuration, logging, error handling and failure modes, CORS, health checks, tests, containerisation, anything that breaks when deployed.",
+    "structure": "CODE STRUCTURE: is the project easy to read and change? Look for logic mixed into route handlers, duplicated code, dead code, huge functions, unclear naming, missing separation between routes, data models and database code.",
+    "hygiene": "API and DB HYGIENE: is user data handled safely? Look for unchecked input, routes that change data without a login check, SQL or NoSQL built from raw strings, plain-text or weakly hashed passwords, lists with no page limit, errors that leak internals, wrong status codes, queries inside loops.",
+    "production": "PRODUCTION READINESS: will it survive real users? Look for secrets or hosts typed into code, CORS allowing everything, swallowed exceptions, no logging, health checks that check nothing, no timeouts on outside calls, no tests, no Docker or CI, README missing run steps.",
 }
 SEV_PTS = {"critical": 5, "major": 3, "minor": 1}
 PILLAR_DEDUCT_CAP = 10
@@ -20,8 +20,9 @@ SYSTEM = (
     "You review ONLY the numbered code supplied. Every finding must cite a real file and line range that appears in the supplied code. "
     "Never invent files, functions or lines. If you are unsure a problem is real, say so through a LOW confidence value. "
     "Give 2 to 4 findings, ordered by importance. Include genuine strengths only if they matter to the finding. "
+    "The reader is a student who finds code intimidating: lead with the PROBLEM in plain words, explain what could go wrong for real users, then give fix steps in plain words. Define any technical word in brackets the first time. "
     "Output JSON: {\"findings\":[{\"file\":str,\"line_start\":int,\"line_end\":int,\"quote\":\"short exact text copied from the cited line\","
-    "\"severity\":\"critical|major|minor\",\"title\":str (max 9 words),\"explanation\":str (2 to 3 sentences, what is wrong and why it bites in production),"
+    "\"severity\":\"critical|major|minor\",\"title\":str (max 9 words, plain words),\"problem\":str (ONE plain sentence, max 22 words, what is wrong),\"why_it_matters\":str (1-2 sentences, what goes wrong for real users or the student's project),\"fix_steps\":[2 to 4 short plain-language steps, no code blocks],\"explanation\":str (2 to 3 sentences, what is wrong and why it bites in production),"
     "\"nudge\":str (one question or pointer that does NOT give the answer),\"fix\":str (concrete fix, may include a short code snippet),"
     "\"confidence\":float 0..1,\"questions\":[2 interview-style questions a reviewer would ask about exactly this code]}]}"
 )
@@ -85,6 +86,8 @@ def ground_findings(kind, raw, files, S):
             kept.append({
                 "reviewer": kind, "file": path, "line_start": a, "line_end": b, "severity": sev,
                 "title": str(f.get("title", "Finding"))[:90], "explanation": str(f.get("explanation", "")),
+                "problem": str(f.get("problem") or "")[:300], "why_it_matters": str(f.get("why_it_matters") or "")[:500],
+                "fix_steps": [str(x)[:300] for x in (f.get("fix_steps") or []) if str(x).strip()][:5],
                 "nudge": str(f.get("nudge", "")), "fix": str(f.get("fix", "")), "confidence": conf,
                 "verified": conf >= VERIFY_CONFIDENCE, "grounding_note": note,
                 "snippet": snippet_for(files[path], a, b),
@@ -99,7 +102,7 @@ def ground_findings(kind, raw, files, S):
 def dedupe(findings):
     seen, out = set(), []
     for f in sorted(findings, key=lambda x: -x["confidence"]):
-        key = (f["file"], f["line_start"] // 4)
+        key = (f["reviewer"], f["file"], f["line_start"] // 4)
         if key in seen:
             continue
         seen.add(key)
@@ -114,7 +117,7 @@ def evaluate_checks(contract, S):
     for c in contract["checks"]:
         sc, ev, note = run_detector(c["detector"], S)
         status = "pass" if sc >= 0.99 else "partial" if sc > 0 else "fail"
-        res.append({**{k: c[k] for k in ("id", "text", "pillar", "weight")}, "score": round(sc, 2), "status": status, "evidence": ev[:3], "note": note})
+        res.append({**{k: c[k] for k in ("id", "text", "pillar", "weight", "detector")}, "score": round(sc, 2), "status": status, "evidence": ev[:3], "note": note})
     return res
 
 

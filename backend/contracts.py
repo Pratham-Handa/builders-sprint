@@ -108,3 +108,24 @@ SPARKS = [
     {"id": "auto-fare", "title": "Auto-rickshaw fare checker", "description": "Riders compare the metered fare with a quoted fare before getting in."},
     {"id": "notes-exchange", "title": "Semester notes exchange", "description": "Seniors share organised notes and past papers with juniors, by subject."},
 ]
+
+
+DETECTOR_HELP = {
+    "routes_min3": ("Your app exposes a few clear URLs (routes) that do real work.", "Routes are the doors into your app. Too few usually means the app does not do much yet.", "Add routes for the main things a user does, grouped by topic (for example users, reports)."),
+    "routes_crud": ("Users can create, read, update and delete the main thing your app stores.", "Without all four, people cannot fix a typo or remove a mistake.", "Add the missing create / update / delete route for your main resource."),
+    "models_defined": ("The shape of your data is written down in one place.", "When the shape is clear, bad data is caught early and the next person can understand your app.", "Describe each kind of record (user, report) as a model or schema class with named fields."),
+    "auth_present": ("People log in and passwords are stored scrambled (hashed), never as plain text.", "If the database leaks, plain passwords expose every user, and reused passwords expose their other accounts too.", "Hash passwords with bcrypt or argon2 and give logged-in users a token that protected routes check."),
+    "no_hardcoded_secrets": ("No passwords or API keys are typed directly into your code.", "Anything in code ends up on GitHub where bots find it within minutes.", "Move keys into environment variables, remove them from code, and rotate any key that was already pushed."),
+    "env_config": ("Settings such as database address live outside the code, with an example file.", "The same code must run on your laptop and on a server without edits.", "Read settings from environment variables and commit a .env.example listing the names (not the values)."),
+    "db_present": ("Data is saved in a real database.", "Data kept only in memory disappears every time the app restarts.", "Connect a database (SQLite is fine to start) and save records there."),
+    "validation": ("Incoming data is checked before it is used.", "Without checks, one bad request can crash the app or store junk.", "Declare the expected fields and types for every request so wrong input is rejected with a clear message."),
+    "error_handling": ("When something fails, users get a clear error instead of a crash.", "Crashes with raw error text confuse users and can leak internal details.", "Catch expected failures and return the right status code (400 bad input, 404 not found) with a short message."),
+    "pagination": ("Long lists are returned in pages.", "One request that returns the whole table slows everyone down once data grows.", "Accept page size and offset (with a maximum) on every list route."),
+    "rate_limit": ("There is a limit on how often one person can call your app.", "Without a limit one script can overload the app or guess passwords.", "Add a rate limiter, starting with the login route."),
+    "logging": ("The app writes down what happens and what goes wrong.", "When something breaks in production, logs are the only way to find out why.", "Use the logging library and log errors with enough context, never passwords."),
+    "tests_present": ("Automated tests exist.", "Tests let you change code without fear of breaking what already worked.", "Write a test for your riskiest function first, then one for login."),
+    "readme": ("The README tells a newcomer how to run the project.", "It is the first thing a recruiter opens.", "Add what it does, how to install, how to run, and one screenshot."),
+    "ci": ("Tests run automatically on every push.", "It catches broken code before anyone else sees it.", "Add a GitHub Actions workflow that installs dependencies and runs your tests."),
+    "deploy_config": ("There is a recipe for running the app on a server.", "Without one, it works on your laptop and nowhere else.", "Add a Dockerfile or platform file (Procfile, render.yaml) that starts the app."),
+    "health_endpoint": ("A simple URL answers 'are you alive?'.", "Hosting platforms use it to restart a stuck app automatically.", "Add a /health route that returns ok after a quick database check."),
+}
