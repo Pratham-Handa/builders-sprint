@@ -7,7 +7,7 @@ import random
 import re
 import string
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional
 
@@ -305,7 +305,7 @@ async def set_spark(body: SparkIn, p: dict = Depends(get_profile)):
 
 # ---------- overview / gap ----------
 async def user_subs(uid):
-    return await db.submissions.find({"user_id": uid}, {"_id": 0}).sort("created_at", ASCENDING).to_list(200)
+    return await db.submissions.find({"user_id": uid}, {"_id": 0, "stage_log": 0, "structure": 0}).sort("created_at", ASCENDING).to_list(100)
 
 
 def active_contract(p, subs):
@@ -739,7 +739,6 @@ async def seed_demo_event():
         "title": "Backend Basics Night (sample event)", "description": "A relaxed evening on building and defending a small FastAPI service. Sample event so you can see how verified attendees appear.",
         "starts_at": "2026-12-20 17:00 IST", "location": "Online", "url": "", "skills": ["Python", "FastAPI", "Docker"], "created_at": now()}}, upsert=True)
     await db.event_attendees.update_one({"event_id": "sample-meetup", "user_id": DEMO_UID}, {"$setOnInsert": {"at": now()}}, upsert=True)
-    from datetime import timedelta
     for n, (key, title) in enumerate([("demo-l1", "Authentication vs authorization"), ("demo-l2", "Input validation"), ("demo-l3", "Why a database layer"), ("demo-l4", "Error handling")]):
         t = (datetime.now(timezone.utc) - timedelta(days=min(n, 2))).isoformat()
         await db.lesson_progress.update_one({"user_id": DEMO_UID, "key": key}, {"$set": {"state": "done", "done_at": t, "updated_at": t, "concept": title, "title": title, "interest": "Cricket", "depth": "quick"}}, upsert=True)
@@ -782,7 +781,7 @@ async def startup():
     async for d in db.submissions.find({"status": "done", "score.core": {"$exists": False}}, {"_id": 0, "id": 1, "checks": 1, "findings": 1, "viva": 1, "hint_penalty": 1}):
         await db.submissions.update_one({"id": d["id"]}, {"$set": {"score": compute_score(d["checks"], d["findings"], d.get("viva"), d.get("hint_penalty", 0))}})
     app.state.index_task = asyncio.create_task(ensure_indexes())
-    await db.submissions.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Server restarted during review. Please resubmit."}})
+    await db.submissions.update_many({"status": "running", "created_at": {"$lt": (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()}}, {"$set": {"status": "failed", "error": "Server restarted during review. Please resubmit."}})
 
 
 @app.on_event("shutdown")

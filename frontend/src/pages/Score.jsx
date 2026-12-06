@@ -72,7 +72,7 @@ export default function Score() {
           </div>
           {s.rerun && (
             <div data-testid="rerun-card" className="rise rounded-2xl border-2 border-ink bg-signal/15 p-5">
-              <SectionLabel>After your fixes</SectionLabel>
+              <SectionLabel>{s.rerun.unchanged ? "No new commits" : "After your fixes"}</SectionLabel>
               {s.rerun.unchanged ? <p data-testid="rerun-unchanged" className="mt-2 font-semibold">No new commits since your last review, so nothing has changed. Push your fixes to GitHub, then re-run.</p> : <>
               <p className="mt-2 flex flex-wrap items-baseline gap-2 font-display text-xl font-bold"><Mono>{s.rerun.prev_total}</Mono><ArrowRight className="h-4 w-4 self-center" /><Mono data-testid="rerun-total">{s.rerun.total}</Mono><Mono data-testid="rerun-delta" className={`rounded-full border-2 border-ink px-2.5 py-0.5 text-sm ${s.rerun.delta >= 0 ? "bg-signal" : "bg-white"}`}>{s.rerun.delta > 0 ? "+" : ""}{s.rerun.delta} pts</Mono></p>
               {s.rerun.resolved.length > 0 && <div className="mt-3"><p className="text-sm font-semibold">Gone since last time ({s.rerun.resolved.length})</p><ul data-testid="rerun-resolved" className="mt-1 space-y-1 text-sm">{s.rerun.resolved.map((x) => <li key={x.title} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-signal-dark" />{x.title}{x.ticked && <span className="text-xs text-navy-500">(you ticked it)</span>}</li>)}</ul></div>}

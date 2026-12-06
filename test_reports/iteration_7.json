@@ -1,0 +1,29 @@
+{
+  "summary": "Retest of the fixes made after iteration 6. Backend: 10/10 pytest passed. The unchanged re-run finished in 1.4s with no LLM calls (new sub bd5e56fc201e, rerun_of 9b0cd5786d47): unchanged true, delta 0, same findings, checks and score, and the viva carried over (verified true). A re-run of a different repo still returns 400. The events batching refactor works: anonymous list and detail include demo-student as a verified attendee; for-me and read work; attend/unattend, create, edit, unpublish and delete work. Editing skills from Python/FastAPI to Haskell removes the verified badge. Importing lu.ma/discover returns is_listing true, and no stored event has an is_listing field. /api/health returns {ok:true}. Indexes exist on events, event_attendees, lessons and lesson_progress, and there were no startup errors. Both share-card PNGs return 200 image/png. UI: the unchanged-rerun text shows with no gone/still/new/delta lists. After lesson Skip, resume-lesson-cta updates to the skipped lesson with no reload. The wrong quick-check option gets bg-red-100 and the correct one bg-signal/40. The Inspector label reads 'I fixed this one (re-run the review to confirm it)'. The import-listing warning toast shows. /p/demo-student shows Core 59.1/70 and Add-ons +25.2/30 with 4 pillar bars. The bell shows unread 1, which clears after opening it. One bug was found and fixed: the mobile tour button was still visible at 390px. Regression checks passed: anonymous landing, /events, the event detail page, /app/learn, the anonymous /app redirect to sign-in, the onboarding gate (400), and demo/load.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Shell header TourStart", "issue": "FIXED BY TESTER. At 390px the '30-second tour' button was still visible and the header overflowed (scrollWidth 411, avatar cut off). Cause: the .btn-ghost rule in index.css is unlayered and sets display:inline-flex, which overrides Tailwind's 'hidden' utility. Fix: className changed to '!hidden ... md:!inline-flex'. Verified: hidden at 390px (scrollWidth 390, bell 36x36), visible on desktop.", "selector": "[data-testid=tour-start-btn]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Score page, unchanged re-run", "issues": ["The rerun card heading still says 'AFTER YOUR FIXES' even when unchanged. Consider 'NO NEW COMMITS'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter7_unchanged_rerun_events_batch.py", "/app/test_reports/pytest/iter7.xml"],
+  "action_items": [
+    "Check the btn-ghost / btn-sun 'hidden' conflict elsewhere: any element that combines btn-ghost or btn-sun with hidden/sm:/md: display utilities is affected. Better: move .btn-* into @layer components.",
+    "Optional: change the heading of the unchanged rerun card"
+  ],
+  "critical_code_review_comments": [
+    "index.css: .btn-sun/.btn-ghost are defined outside @layer components, so they beat Tailwind display utilities (the root cause of the mobile tour bug).",
+    "process_submission: each unchanged re-run still inserts a new submission into history. Consider deduplicating, or stopping the user from re-running when the sha is the same, to avoid clutter.",
+    "events.shape_many filters attendees to public profiles only. This is by design, but an attendee who is verified but not public gets no badge (lens1 needed publishing for the badge test)."
+  ],
+  "updated_files": ["/app/frontend/src/components/wt/Shell.jsx", "/app/backend/tests/test_iter7_unchanged_rerun_events_batch.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% after tester fix"},
+  "seed_data_creation": "Created submission bd5e56fc201e for final1 (an unchanged re-run). Created a temporary event 'TEST_iter7 meetup', then deleted it. lens1 was set to public for the badge test and restored to private. Deleted lens1's event_seen row for sample-meetup so unread could be re-tested; it was marked read again via the UI bell.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `pytest tests/test_iter7_unchanged_rerun_events_batch.py -n 0`. Each run creates one more unchanged re-run for final1 and calls the LLM once for the lu.ma import. Writing files under /app/backend/tests triggers a uvicorn reload. Old tracebacks at 15:16 and 15:21 in backend.err.log are LLM 502s from an earlier session, not new ones."
+}
