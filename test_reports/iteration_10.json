@@ -1,0 +1,26 @@
+{
+  "summary": "Retested the three fixes from iteration 9. All pass. (1) UI delete as del3: signed in by ticket, opened /app/profile, typed DELETE and clicked delete-account-btn. The toast 'Your account was deleted.' appeared and the final URL path is exactly '/' with the landing page showing (landing-signin-link present), not /sign-in. Clerk lookup returns [] and Mongo has 0 docs for del3 in profiles, submissions, lesson_progress, event_attendees, event_seen and events. A deleted_users tombstone exists. (2) Tombstone as del4: created, onboarded, deleted via the API. The same old JWT then got 401 {'detail':'This account was deleted.'} on both GET /api/me and GET /api/overview, so it passed Clerk verification and was blocked by the tombstone, not rejected as expired. 0 profiles exist for that uid afterwards and the deleted_users doc exists. demo-student (84.3) and sample-meetup are intact. (3) Opportunities for lens1 are sorted by match ratio: op-6, op-1, op-3 (3/3), op-2 (2/2), op-7 (1/1), then op-5, op-8 (2/3), op-4 (1/3). Every full match comes before every partial match. At 390px as an anonymous user, hdr-opps-link shows 'Opps' and goes to /opportunities. opp-count shows '8 listings', and the filters give internship 4, job 2, hackathon 1, scholarship 1. Regression: /, /events, /app and /app/learn (as lens1) load with no page errors, /api/health returns 200, and no new tracebacks or errors appeared in backend.err.log.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PublicHeader at 390px", "issues": ["'Sign in' wraps onto two lines ('Sign' / 'in'). Add whitespace-nowrap."]},
+      {"screen": "Opportunities", "issues": ["The count reads '1 listings' for the hackathon and scholarship filters. Use the singular for 1."]},
+      {"screen": "Landing header", "issues": ["The landing page does not use PublicHeader, so it shows only Events / Sign in / Get started and has no Opportunities link (optional)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter10_tombstone_opps_sort.py", "/app/test_reports/pytest/iter10.xml"],
+  "action_items": ["Optional: whitespace-nowrap on the header 'Sign in' link on mobile", "Optional: singular '1 listing'"],
+  "critical_code_review_comments": [
+    "get_profile checks the tombstone only when no profile exists, so there is no extra DB hit for normal users. Good.",
+    "Small race: delete_account writes the tombstone and then purges. A get_profile request that passed the tombstone check just before the insert could upsert a profile after the purge. Very unlikely; it could be closed by also checking deleted_users after the upsert, or by re-purging.",
+    "The tombstone is keyed by Clerk user_id, so re-registering with the same email (a new Clerk id) is not blocked. Correct."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter10_tombstone_opps_sort.py"],
+  "success_rate": {"backend": "100% (5/5 pytest)", "frontend": "100%"},
+  "seed_data_creation": "Created and deleted del3+clerk_test@example.com (via UI) and del4+clerk_test@example.com (via API). Both are gone from Clerk and Mongo; only their deleted_users tombstones remain, as designed. No other accounts were changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run test_iter10 with -n 0 (the tests depend on order). Each run recreates del4 and then deletes it. lens1 is still intact."
+}

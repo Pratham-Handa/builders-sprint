@@ -65,7 +65,7 @@ export default function Opportunities() {
           {["all", ...(data?.types || [])].map((t) => (
             <button key={t} data-testid={`opp-filter-${t}`} onClick={() => setType(t)} className={`rounded-full border-2 border-ink px-3.5 py-1 text-sm font-semibold ${type === t ? "bg-sun" : "bg-white hover:bg-sun-soft"}`}>{t === "all" ? "All" : TYPE[t][0]}</button>
           ))}
-          <Mono data-testid="opp-count" className="ml-auto self-center text-sm text-navy-500">{items.length} listings</Mono>
+          <Mono data-testid="opp-count" className="ml-auto self-center text-sm text-navy-500">{items.length} {items.length === 1 ? "listing" : "listings"}</Mono>
         </div>
         <ul data-testid="opp-list" className="mt-6 grid gap-5 md:grid-cols-2">{items.map((o) => <Card key={o.id} o={o} />)}</ul>
       </main>

@@ -57,6 +57,11 @@ Primary: CS/IT/BCA/MCA/B.Tech students prepping for SDE-1 internships/placements
 - Event reminders (in-app only): header bell + Mission card for upcoming events matching verified skills (`/api/events/for-me`, `/for-me/read`).
 - Tested: /app/test_reports/iteration_5.json (all features pass). NOT verified live: real GitHub review + re-run and the viva carry-over, because the Emergent LLM key started returning authentication errors / 502 during this session.
 
+## Implemented (2026-12-06, round 7)
+- In-app Delete account: `DELETE /api/account` (deletes the Clerk user via Backend API, purges profile/submissions/lessons/events/attendees, tombstones the id in `deleted_users`), UI in /app/profile (type DELETE). Fixes Clerk's own "Manage account > Delete" authentication error on the dev instance.
+- All 30 preview Clerk accounts and their data wiped at user's request (demo student + sample event kept). Live (published) accounts live in a separate Clerk instance and cannot be reached from the preview backend.
+- Opportunities (static demo, like events): `/opportunities`, `GET /api/opportunities` with type filters and verified-skill match, sorted by match ratio; Apply disabled (demo). Tested: iteration_9.json and iteration_10.json.
+
 ## Roadmap decided with user
 1. Core (done above). 2. Wingtern Lens: DONE (video explainers not built). 3. Events: DONE (round 4).
 
