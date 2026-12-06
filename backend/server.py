@@ -305,7 +305,7 @@ async def set_spark(body: SparkIn, p: dict = Depends(get_profile)):
 
 # ---------- overview / gap ----------
 async def user_subs(uid):
-    return await db.submissions.find({"user_id": uid}, {"_id": 0, "stage_log": 0, "structure": 0}).sort("created_at", ASCENDING).to_list(100)
+    return (await db.submissions.find({"user_id": uid}, {"_id": 0, "stage_log": 0, "structure": 0}).sort("created_at", DESCENDING).to_list(100))[::-1]
 
 
 def active_contract(p, subs):

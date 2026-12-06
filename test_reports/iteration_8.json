@@ -1,0 +1,20 @@
+{
+  "summary": "Short regression after user_subs projection/limit change and the stale-running startup guard. Backend 10/10 pytest pass (lens1 + final1 overview/gap/submission detail/plain, gap code proofs, demo-student 84.3, health, stale-running guard with real backend restart). UI smoke all pass: anon /, /events, /p/demo-student (84.3, core/add-on line); as final1 via ticket: /app Mission (learn-strip, headline-card 77.8), /app/score/bd5e56fc201e (score-total 77.8, core 64.4/70, add-ons section), /app/inspect/bd5e56fc201e (3 pillar tabs, tab switch works), /app/learn, /events. No page errors.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "user_subs() (server.py:307)", "issue": "Sorts created_at ASCENDING then .to_list(100), so a user with >100 submissions gets the OLDEST 100: overview latest_submission_id/running_submission_id/history, the submit() baseline and decorate() headline would go stale or miss the newest reviews. Suggest sorting descending + limit and reversing in Python (or no limit, since the projection already makes docs small). No current user is near 100, so it does not show up today."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iter8_usersubs_projection_stale_guard.py", "/app/test_reports/pytest/pytest_iter8.xml"],
+  "action_items": ["Optional: fix the user_subs ascending+limit(100) ordering so the newest submissions are kept if a user goes over 100."],
+  "critical_code_review_comments": [
+    "Stale guard compares ISO strings with $lt. This works because now() and the cutoff both use the same UTC isoformat with +00:00, so keep created_at in that exact format.",
+    "Single GET /api/submissions/<id> still uses the full doc (load_sub has no projection), so structure (routes/models/functions/tests/...) and stage_log are still returned there. Confirmed.",
+    "backend.err.log has a NameError 'timedelta is not defined' traceback from 16:25. It came from a mid-edit reload before the import on line 10 was added. Every startup since then is clean, including the restart done by the test."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter8_usersubs_projection_stale_guard.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Two TEST_ running submissions (user_id TEST_stale_guard_user) were inserted for the guard test and deleted by id in a finally block. Count afterwards is 0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `pytest tests/test_iter8_usersubs_projection_stale_guard.py -n 0`. It restarts the backend via supervisorctl and makes no LLM calls (plain=1 is already cached for these subs). final1 is not public (handle final-test-nxqf), so /api/public/<final1> is 404 by design and was not tested. final1's latest submission is bd5e56fc201e."
+}
