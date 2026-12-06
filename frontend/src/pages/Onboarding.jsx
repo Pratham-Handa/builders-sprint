@@ -148,6 +148,14 @@ function GithubStep({ onDone }) {
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const g = res?.github;
+  const proceed = async () => {
+    if (gh.trim() && !res) {
+      setBusy(true);
+      try { await api.put("/onboarding/github", { github: gh }); } catch (e) { toast.error(errMsg(e)); setBusy(false); return; }
+      setBusy(false);
+    }
+    onDone();
+  };
   return (
     <div data-testid="github-step" className="space-y-5">
       <div>
@@ -169,7 +177,7 @@ function GithubStep({ onDone }) {
         </div>
       )}
       {res && g && !g.ok && (
-        <p data-testid="github-error" className="rounded-xl border-2 border-ink bg-sun-soft p-4 text-sm">{g.error} Your username is saved; every repo you submit still proves skills.</p>
+        <p data-testid="github-error" className="rounded-xl border-2 border-ink bg-sun-soft p-4 text-sm">{g.error}</p>
       )}
 
       <div className="flex items-start gap-3 rounded-2xl border-2 border-dashed border-navy-300 p-4 text-sm text-navy-500">
@@ -178,7 +186,7 @@ function GithubStep({ onDone }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button data-testid="github-continue-btn" disabled={busy} onClick={onDone}>Continue <ArrowRight className="h-4 w-4" /></Button>
+        <Button data-testid="github-continue-btn" disabled={busy} onClick={proceed}>Continue <ArrowRight className="h-4 w-4" /></Button>
         {!res && <button data-testid="github-skip-btn" className="text-sm font-semibold underline underline-offset-4" onClick={onDone}>Skip for now</button>}
       </div>
     </div>
@@ -238,7 +246,7 @@ export default function Onboarding() {
             {STEPS.map((s, i) => (
               <div key={s} className="flex flex-1 flex-col gap-1.5">
                 <div className={`h-2 rounded-full border-2 border-ink ${i < step ? "bg-ink" : i === step ? "bg-sun" : "bg-white"}`} />
-                <SectionLabel className={i === step ? "!text-ink font-semibold" : ""}><Mono>0{i + 1}</Mono> {s}</SectionLabel>
+                <SectionLabel className={i === step ? "!text-ink font-semibold" : ""}><Mono>0{i + 1}</Mono><span className="hidden sm:inline"> {s}</span></SectionLabel>
               </div>
             ))}
           </div>

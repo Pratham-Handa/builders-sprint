@@ -8,13 +8,13 @@ export const PILLAR_LABELS = {
   viva: "Viva Defense",
 };
 
-export const Logo = ({ dark = false, to = "/" }) => (
+export const Logo = ({ dark = false, onSun = false, to = "/" }) => (
   <Link to={to} data-testid="wingtern-logo" className="group flex items-center gap-2.5">
     <span className="relative grid h-9 w-9 place-items-center rounded-[9px] border-2 border-ink bg-ink transition-transform group-hover:-rotate-3">
       <span className="font-display text-[22px] font-black leading-none text-white">W</span>
       <span className="absolute bottom-[5px] right-[4px] h-[6px] w-[6px] bg-sun" />
     </span>
-    <span className={`font-display text-[22px] font-extrabold tracking-tight ${dark ? "text-white" : "text-ink"}`}>Wingtern<span className="text-sun">.</span></span>
+    <span className={`font-display text-[22px] font-extrabold tracking-tight ${dark ? "text-white" : "text-ink"}`}>Wingtern<span className={onSun ? "text-ink" : dark ? "text-sun" : "text-sun-dark"}>.</span></span>
   </Link>
 );
 

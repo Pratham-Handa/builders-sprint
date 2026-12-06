@@ -1,0 +1,33 @@
+# Wingtern V1: Placement Readiness Engine (PRD)
+
+## Problem
+Indian CS/IT students' resumes claim more than their GitHub proves. Wingtern reads real public repos, scores them against a fixed technical contract, and makes the student defend the code in a viva. Output: one honest /100 score tied to file and line.
+
+## Users
+Primary: CS/IT/BCA/MCA/B.Tech students prepping for SDE-1 internships/placements. Secondary (Phase 2): HOD/TPO accounts (admin email pratham.letsconnect@gmail.com recorded, no extra powers yet).
+
+## Architecture
+- Frontend: React (CRA/craco), Tailwind, shadcn, Clerk (`@clerk/react`). Brand: ink #121212, sun yellow #F9CF17, Source Serif 4 / Plus Jakarta Sans / JetBrains Mono. Mascot + logo hosted via public asset URLs (`components/wt/brand.js`).
+- Backend: FastAPI (`server.py`, `pipeline.py`, `analyzer.py`, `contracts.py`, `llm.py`, `clerk_auth.py`), MongoDB (profiles, submissions, github_cache).
+- Auth: Emergent-managed Clerk (email + Google).
+- AI: Emergent LLM key via emergentintegrations, claude-haiku-5-5 (3 parallel reviewers, resume extraction, viva grading, LinkedIn draft).
+- Repo reading: github.com archive zip (no API limit). GitHub profile scan: GitHub REST API, cached 6h per username, optional `GITHUB_TOKEN` env.
+
+## Implemented (2026-12-06)
+- Onboarding (4 steps): DPDP gate, resume PDF (in-memory, discarded) or manual, GitHub profile parse, "Why Wingtern" intro + optional project goal. Starter Mission removed; users build anything.
+- Reality Check: claimed skills vs proof from GitHub languages + parsed repo code.
+- 6 fixed contracts (3-5 visible rubric checks each, deterministic detectors).
+- Repo review pipeline: zip fetch -> structural parse (py/js/java) -> 3 reviewers in parallel -> grounding + confidence gate (>=70% verified; quote-match downgrade) -> score.
+- Score: 4 pillars x25, unverified capped at 60 until viva passed, delta, internship bar 60 (seeded sample), Next Unlock.
+- Inspector (dark) with Progressive Hint Ladder (skipping to fix costs 2 pts), Viva Defense (2 attempts, best grade kept), Verified Profile `/p/:handle` (publish gated server-side on >=1 verified milestone), LinkedIn draft.
+- Rebrand to logo/mascot (yellow hero, outlined cards, hard-shadow buttons, pop/rise animations).
+- Fixed: first-request profile race, consent bypass via /api/spark, publish gating, inspector overflow, mobile layout.
+
+## Backlog
+- P0: set `GITHUB_TOKEN` (5000/h) for reliable GitHub profile scans/repo picker on demo day.
+- P1: Sign in with GitHub (OAuth app) + private repos + GitHub bot (auto review on push); atomic running-review lock.
+- P2 (Phase 2): HOD/TPO accounts, cohort invite codes, batch analytics, NAAC evidence PDF.
+- P3: commit-level history, more stacks/contracts, outbound practice links, recruiter search, calibrate weights/benchmark on real repos.
+
+## Tests
+`/app/test_reports/iteration_1.json`, `iteration_2.json`; backend pytest in `/app/backend/tests/`.

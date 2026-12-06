@@ -20,7 +20,7 @@ def _c(cid, text, pillar, weight, detector):
 
 CONTRACTS = [
     {
-        "id": "c1", "order": 1, "starter": False, "weight": 0.20,
+        "id": "c1", "order": 1, "weight": 0.20,
         "title": "REST API with Auth",
         "stack": "FastAPI, Express or Spring Boot",
         "summary": "A small REST service where users register, log in and reach protected routes with a token.",
@@ -33,7 +33,7 @@ CONTRACTS = [
         ],
     },
     {
-        "id": "c2", "order": 2, "starter": False, "weight": 0.20,
+        "id": "c2", "order": 2, "weight": 0.20,
         "title": "DB-backed CRUD Service",
         "stack": "Any stack with a real database",
         "summary": "Create, read, update and delete a real resource persisted in a database, with input validation.",
@@ -46,7 +46,7 @@ CONTRACTS = [
         ],
     },
     {
-        "id": "c3", "order": 3, "starter": False, "weight": 0.15,
+        "id": "c3", "order": 3, "weight": 0.15,
         "title": "Validation and Error Handling",
         "stack": "Any stack",
         "summary": "Bad input and failures should produce clear, safe responses, and be visible in logs.",
@@ -58,7 +58,7 @@ CONTRACTS = [
         ],
     },
     {
-        "id": "c4", "order": 4, "starter": False, "weight": 0.15,
+        "id": "c4", "order": 4, "weight": 0.15,
         "title": "Tests and CI",
         "stack": "Any stack",
         "summary": "Prove the service works with automated tests that run on every push.",
@@ -70,7 +70,7 @@ CONTRACTS = [
         ],
     },
     {
-        "id": "c5", "order": 5, "starter": False, "weight": 0.15,
+        "id": "c5", "order": 5, "weight": 0.15,
         "title": "Deployable Service",
         "stack": "Any stack",
         "summary": "Package the service so someone else can run it: container or platform config, health check and docs.",
@@ -83,7 +83,7 @@ CONTRACTS = [
         ],
     },
     {
-        "id": "c6", "order": 6, "starter": False, "weight": 0.15,
+        "id": "c6", "order": 6, "weight": 0.15,
         "title": "Scale-minded API",
         "stack": "Any stack",
         "summary": "List endpoints that survive growth: pagination, rate limiting, logging and a health check.",

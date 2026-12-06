@@ -128,7 +128,7 @@ body { font-size: 15.5px; line-height: 1.6; background: #FFFEFA; }
 .scan-line { animation: scan 1.8s ease-in-out infinite; }
 @keyframes pulse-bar { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
 .pulse-bar { animation: pulse-bar 1.2s ease-in-out infinite; }
-.card-ink { border: 2px solid #121212; border-radius: 16px; background: #fff; }
+.card-ink { border: 2px solid #121212; border-radius: 16px; }
 .card-lift { transition: transform .18s ease, box-shadow .18s ease; }
 .card-lift:hover { transform: translate(-2px,-2px); box-shadow: 4px 4px 0 #121212; }
 .btn-sun { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; background: #F9CF17; color: #121212; border: 2px solid #121212; border-radius: 10px; font-weight: 700; padding: .65rem 1.25rem; box-shadow: 3px 3px 0 #121212; transition: transform .15s ease, box-shadow .15s ease; }

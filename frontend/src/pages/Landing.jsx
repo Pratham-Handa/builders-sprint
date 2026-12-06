@@ -23,7 +23,7 @@ export default function Landing() {
 
       <section className="grid-paper border-b-2 border-ink bg-sun">
         <header className="mx-auto flex h-20 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Logo />
+          <Logo onSun />
           <div className="flex items-center gap-2">
             <Link to="/sign-in" data-testid="landing-signin-link" className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-ink/10">Sign in</Link>
             <Link to="/sign-up" data-testid="landing-header-cta" className="btn-ghost !py-2 text-sm">Get started</Link>
@@ -48,8 +48,8 @@ export default function Landing() {
           </div>
 
           <div className="relative rise" style={{ animationDelay: "120ms" }}>
-            <Mascot className="absolute -left-6 -top-14 z-20 h-40 w-40 sm:-left-10 sm:h-48 sm:w-48" scanning />
-            <div data-testid="landing-sample-card" className="card-ink relative mt-16 p-6 shadow-[8px_8px_0_#121212]">
+            <Mascot className="absolute -top-2 left-1/2 z-20 h-32 w-32 -translate-x-1/2 sm:h-36 sm:w-36" scanning />
+            <div data-testid="landing-sample-card" className="card-ink relative mt-28 bg-white p-6 shadow-[8px_8px_0_#121212]">
               <div className="flex items-center justify-between">
                 <SectionLabel>Sample output</SectionLabel>
                 <span className="rounded-full bg-navy-50 px-2 py-0.5 font-mono text-[11px] text-navy-500">not a real student</span>

@@ -75,7 +75,7 @@ export default function GapScan() {
             {g.github_username && <Button data-testid="gap-refresh-btn" variant="outline" size="sm" className="mt-3" onClick={refresh} disabled={busy}><RefreshCw className={`mr-2 h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />Re-scan</Button>}
           </div>
           <Link data-testid="gap-continue-btn" to="/app" className="btn-sun w-full !justify-between !py-4 text-base">
-            <span className="font-display text-lg font-bold">Submit my first repo</span><ArrowRight className="h-5 w-5" />
+            <span className="font-display text-lg font-bold">{g.submissions_scanned ? "Back to my mission" : "Submit my first repo"}</span><ArrowRight className="h-5 w-5" />
           </Link>
         </aside>
       </div>

@@ -72,7 +72,7 @@ export default function Mission() {
             )}
           </form>
 
-          <section className="rise card-ink p-6" style={{ animationDelay: "140ms" }}>
+          <section className="rise card-ink bg-white p-6" style={{ animationDelay: "140ms" }}>
             <div className="flex items-center justify-between">
               <SectionLabel>Rubric checks</SectionLabel>
               <Mono className="text-xs text-navy-500">{active.checks.length} visible, nothing hidden</Mono>

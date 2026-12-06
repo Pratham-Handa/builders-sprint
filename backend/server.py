@@ -37,6 +37,7 @@ INDEXES = {
     "profiles": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True), IndexModel([("handle", ASCENDING)], name="handle", unique=True)],
     "submissions": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
                     IndexModel([("owner_repo", ASCENDING)], name="owner_repo")],
+    "github_cache": [IndexModel([("username", ASCENDING)], name="username", unique=True)],
 }
 
 
@@ -81,7 +82,7 @@ async def get_profile(user: dict = Depends(require_user)):
     handle += "-" + "".join(random.choices(string.ascii_lowercase + string.digits, k=4))
     p = {"user_id": uid, "name": name, "email": email, "handle": handle, "role": "admin" if (email or "").lower() in admins else "student",
          "consent": None, "degree": None, "university": None, "grad_year": None, "claimed_skills": [], "github_username": None,
-         "no_repos": False, "github_evidence": None, "spark": None, "onboarded": False, "public": False, "created_at": now()}
+         "github_evidence": None, "spark": None, "onboarded": False, "public": False, "created_at": now()}
     await db.profiles.update_one({"user_id": uid}, {"$setOnInsert": {k: v for k, v in p.items() if k != "user_id"}}, upsert=True)
     return await db.profiles.find_one({"user_id": uid}, {"_id": 0})
 
@@ -214,6 +215,24 @@ def fetch_github_profile(username):
     return {"ok": True, "repo_count": len(repos), "languages": langs, "repos": [{"name": x["name"], "language": x.get("language"), "url": x["html_url"], "description": (x.get("description") or "")[:120]} for x in repos[:30]]}
 
 
+GH_TTL_HOURS = 6
+
+
+async def github_cached(username):
+    key = username.lower()
+    cached = await db.github_cache.find_one({"username": key}, {"_id": 0})
+    fresh = cached and (datetime.now(timezone.utc) - datetime.fromisoformat(cached["at"])).total_seconds() < GH_TTL_HOURS * 3600
+    if fresh:
+        return cached["data"]
+    data = await asyncio.to_thread(fetch_github_profile, username)
+    if data.get("ok"):
+        await db.github_cache.update_one({"username": key}, {"$set": {"username": key, "data": data, "at": now()}}, upsert=True)
+        return data
+    if cached:
+        return {**cached["data"], "stale": True}
+    return data
+
+
 @api.put("/onboarding/details")
 async def details(body: Details, p: dict = Depends(get_profile)):
     if not p.get("consent"):
@@ -232,6 +251,8 @@ def parse_github_username(raw):
     raw = (raw or "").strip().rstrip("/")
     m = re.search(r"github\.com/([A-Za-z0-9-]{1,39})", raw)
     u = (m.group(1) if m else raw.lstrip("@"))
+    if u.lower() in {"orgs", "settings", "login", "features", "pricing", "about", "topics", "explore", "marketplace", "sponsors", "enterprise", "notifications", "pulls", "issues"}:
+        return None
     return u if re.fullmatch(r"[A-Za-z0-9-]{1,39}", u or "") else None
 
 
@@ -245,7 +266,7 @@ async def github_step(body: GithubIn, p: dict = Depends(get_profile)):
     gh = parse_github_username(body.github)
     if not gh:
         raise HTTPException(400, "That doesn't look like a GitHub username or profile URL.")
-    evidence = await asyncio.to_thread(fetch_github_profile, gh)
+    evidence = dict(await github_cached(gh))
     evidence["fetched_at"] = now()
     await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {"github_username": gh, "github_evidence": evidence}})
     return {"ok": True, "username": gh, "github": evidence}
@@ -312,7 +333,7 @@ async def overview(p: dict = Depends(get_profile)):
 async def gap_refresh(p: dict = Depends(get_profile)):
     if not p.get("github_username"):
         raise HTTPException(400, "Add your GitHub username first.")
-    ev = await asyncio.to_thread(fetch_github_profile, p["github_username"])
+    ev = dict(await github_cached(p["github_username"]))
     ev["fetched_at"] = now()
     await db.profiles.update_one({"user_id": p["user_id"]}, {"$set": {"github_evidence": ev}})
     return await gap(await db.profiles.find_one({"user_id": p["user_id"]}, {"_id": 0}))
@@ -476,7 +497,10 @@ async def viva_answer(sid: str, body: AnswerIn, p: dict = Depends(get_profile)):
     if not grade:
         raise HTTPException(503, "Grader is unavailable. Your answer was not counted; try again.")
     q["attempts"] += 1
-    q["answer"] = body.answer
+    if q.get("grade") and q["grade"]["score"] > grade["score"]:
+        grade = {**q["grade"], "feedback": "Your earlier answer scored higher, so it stands. " + q["grade"]["feedback"]}
+    else:
+        q["answer"] = body.answer
     q["grade"] = grade
     s["viva"] = {"questions": qs, **viva_state(qs)}
     score = compute_score(s["checks"], s["findings"], s["viva"], s.get("hint_penalty", 0))

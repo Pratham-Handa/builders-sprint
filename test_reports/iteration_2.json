@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration 2: tested the rebrand, the 4-step onboarding with the GitHub step, starter removal, the mission repo picker and the 3 backend fixes. BACKEND: new pytest file test_iter2_regression.py, 13/13 pass with no LLM calls. 6 parallel first GET /api/me for a new user all return 200 with one handle (race fixed). PUT /api/spark returns 403 without consent and 403 with consent but no details. PUT /api/onboarding/github returns 403 without consent; https://github.com/tiangolo, github.com/tiangolo/ and @tiangolo all parse to 'tiangolo'; 'not a url!!' returns 400; empty string clears username and evidence. details + spark with empty title gives onboarded=true and spark=null. /api/overview has exactly c1..c6, no starter key and active c1. Publish returns 409 with no verified submission and 200 for verified tfe1 (public page has no email). FRONTEND (new Clerk users i2fe/i2skip, 1 real review): consent gating (Continue disabled until both boxes ticked), manual about step with Enter skills, GitHub step (scan shows github-error while rate limited and github-result '45 public repos' after reset; continue works), skip path works on a second user, why-step chip fills input, lands on /app/gap with rows, gap-continue goes to /app Mission. No 'starter' text anywhere. Mascot shows in the onboarding side panel on desktop and is hidden on mobile. Mission: picker shows 10 chips once evidence exists; clicking a chip fills repo-url-input and enables run. Picker is absent while rate limited. Real review of tiangolo/full-stack-fastapi-template: review page with mascot and live stages, then auto-navigates to score (58, +58, provisional, pillars, next-unlock-cta goes to /app/viva/:id). Inspector: dark theme, 11 tabs, yellow-tinted highlighted lines, VERIFIED 80% pill and dashed UNVERIFIED 60% pill, nudge text, skip-ladder-confirm. Viva in UI: 5 answers (65/85/80/90/88%), passed, verified 78.4. Publish switch works; signed-out /p/priya-test-3e1i renders without email. No console errors and no 4xx/5xx in any UI run. Checked 375px for horizontal overflow: no overflow on landing, onboarding (all 4 steps), gap, mission (with picker), score or public page. Overflow found on Inspector (669px) and sign-in (383px).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/onboarding/github, POST /api/gap/refresh (fetch_github_profile, server.py:195-214)", "issue": "No GITHUB_TOKEN is configured, so calls go to the GitHub API without auth (60 req/hour per egress IP, shared by all users). About 10 test calls used up the quota: both onboarding scans and the gap Re-scan returned the rate-limit error and the Mission repo picker disappeared. It recovered only after the reset about 12 minutes later. In production this will happen almost all the time. Add a GITHUB_TOKEN (5000/h) and/or cache evidence per username.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/me (get_profile server.py:84)", "issue": "Leftover 'no_repos': False is still written to new profiles even though starter/no_repos was removed."},
+      {"endpoint": "GET /api/contracts", "issue": "Each contract still returns a 'starter': False key from contracts.py (overview is clean). Remove the field from contracts.py."},
+      {"endpoint": "parse_github_username (server.py:231)", "issue": "URLs like github.com/orgs/foo or github.com/settings parse to 'orgs'/'settings' and are accepted. Consider a small reserved-path blocklist."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Inspector.jsx:87 grid", "issue": "At 375px the page scrolls horizontally (scrollWidth 669). On desktop, findings with long lines widen the code pane and push the right panel (layout shifts between tabs). Cause: grid children lack min-w-0, so the pre with overflow-x-auto cannot shrink. Fix: add min-w-0 to both grid columns.", "selector": "[data-testid='code-pane']", "priority": "MEDIUM"},
+      {"component": "AuthPage.jsx /sign-in at 375px", "issue": "Horizontal overflow (scrollWidth 383 vs 375), most likely the Clerk card plus p-6 padding.", "selector": ".cl-card", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Onboarding GitHub step", "issue": "If the user types a username but clicks Continue without Scan, the input is silently thrown away and nothing is saved. Either auto-scan on Continue or disable Continue while there is unscanned input.", "affected_selectors": ["github-input", "github-continue-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Sign-in left panel (AuthPage.jsx:9)", "issues": ["The logo image is scaled to 780px inside a 288x176 overflow-hidden box. The top of the W serifs is clipped and the yellow square dot is cut into a thin bar at the bottom edge. Use the Logo component or object-contain on a properly sized box. No text overlaps the logo."]},
+      {"screen": "Landing hero desktop (Landing.jsx:51)", "issues": ["The mascot (absolute -top-14 -left-10) and its shadow ellipse sit over the 'SAMPLE OUTPUT' label of the sample card, so the label is partly covered. At 375px the mascot sits cleanly above the card with no text overlap."]},
+      {"screen": "Onboarding progress at 375px", "issues": ["Labels '01 PRIVACY', '02 RESUME' and '03 GITHUB' wrap to 2 lines but '04 WHY' fits on 1, so the 4th progress bar sits lower than the other three (misaligned). Use items-start on the row or whitespace-nowrap / smaller labels."]},
+      {"screen": "Onboarding GitHub step error", "issues": ["The error copy repeats itself: the backend message says 'Your submitted repos still prove skills; try the profile scan again later.' and the UI then appends 'Your username is saved; every repo you submit still proves skills.'"]},
+      {"screen": "Gap page", "issues": ["CTA reads 'Submit my first repo' even when the user already has reviewed and verified submissions.", "'Proven but not on your resume' lists GitHub languages such as 'Dockerfile' and 'Shell' as skills."]},
+      {"screen": "Mission", "issues": ["The already-verified 'REST API with Auth' is listed under 'LATER MILESTONES'. Rename the section, e.g. 'All milestones'.", "Landing header 'Get started' button wraps to 2 lines at 375px."]},
+      {"screen": "Testability", "issues": ["Mascot component has no data-testid."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter2_regression.py", "/app/test_reports/pytest/pytest_iter2.xml"],
+  "action_items": [
+    "Configure GITHUB_TOKEN for fetch_github_profile and/or cache GitHub evidence per username. Unauthenticated limits break the GitHub step and the Mission picker after a few dozen lookups.",
+    "Inspector: add min-w-0 to the grid columns (Inspector.jsx:87) to fix the 375px overflow and the desktop layout shift.",
+    "Sign-in: fix logo cropping (AuthPage.jsx:9) and the 8px horizontal overflow at 375px.",
+    "Landing: move the hero mascot so it does not cover the 'SAMPLE OUTPUT' label at desktop widths.",
+    "Onboarding GitHub step: save/scan typed input on Continue; remove duplicated error copy.",
+    "Remove leftover no_repos (server.py:84) and 'starter' keys (contracts.py) from API output.",
+    "Gap CTA copy when submissions exist; align onboarding progress bars on mobile."
+  ],
+  "critical_code_review_comments": [
+    "fetch_github_profile is called synchronously on every onboarding scan and gap refresh with no caching or token. It is the single point of failure for the picker and the gap GitHub card.",
+    "Onboarding step restore: step = consent ? (degree ? 2 : 1) : 0, so a refresh on step 4 returns the user to step 3 (GitHub). Acceptable, but the scan result is lost.",
+    "Iteration-1 minor issues not re-tested this run and likely still open: viva re-answer can lower the grade after a pass, and the running-review 409 check is not atomic."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter2_regression.py"],
+  "success_rate": {"backend": "100% (13/13 regression tests). One HIGH config/ops issue: GitHub rate limit, no token.", "frontend": "~90% (all requested flows work; Inspector mobile overflow, sign-in logo crop and overflow, landing mascot overlap are design/layout defects)"},
+  "seed_data_creation": "Clerk test users i2race<ts>, i2gate<ts>, i2fe<ts>, i2skip<ts> (+clerk_test@example.com, ts=1796561968). i2fe has 1 done verified submission ced8155f8efd (tiangolo/full-stack-fastapi-template, 78.4) with hints viewed and viva passed. Its profile was published during the test and set back to unpublished. tfe1 was published and unpublished by pytest. i2gate/i2skip are onboarded with TEST_ degree/university. asha untouched. No delete endpoints, so records remain under test users only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=<url> pytest tests/test_iter2_regression.py -n 0. Needs /tmp/ts and /tmp/tok_i2race<ts>, /tmp/tok_i2gate<ts>, /tmp/tok_tfe1 from ctok.py. Use fresh names for race/gate users each run: the race test needs a brand-new user and the gate test needs a user without consent. The GitHub API rate limit (60/h, rotating egress IPs) is easy to exhaust, so check https://api.github.com/rate_limit before testing the picker. The gap page Re-scan button repopulates github_evidence. Viva answers that address the specific question pass at 80-90%.",
+  "rca of the issue": "GitHub picker/scan failures: fetch_github_profile sends requests to api.github.com without an Authorization header because GITHUB_TOKEN is absent from backend/.env. GitHub returns 403 once the 60/h unauthenticated quota for the egress IP is used up. The code handles this gracefully (ok:false + message), but evidence.repos is then empty, so Mission.jsx:58 hides the picker. Inspector overflow: CSS grid items default to min-width:auto, so the wide pre content sets the column width instead of scrolling inside the pane."
+}
