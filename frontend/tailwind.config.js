@@ -9,12 +9,21 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        display: ['"Bricolage Grotesque"', 'sans-serif'],
+        body: ['"Plus Jakarta Sans"', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace']
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        navy: { DEFAULT: '#0A2540', 700: '#16365A', 500: '#3B5675', 300: '#8A9BB0', 100: '#E7ECF2', 50: '#F4F6F9' },
+        signal: { DEFAULT: '#10B981', dark: '#047857', soft: '#D1FAE5' },
+        obsidian: { DEFAULT: '#0B1117', 800: '#111A23', 700: '#1A2631', 600: '#2A3947' },
+        caution: { DEFAULT: '#B45309', soft: '#FEF3C7' },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

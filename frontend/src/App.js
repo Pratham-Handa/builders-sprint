@@ -1,54 +1,64 @@
-import { useEffect } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
+import { Show } from "@clerk/react";
+import { Toaster } from "@/components/ui/sonner";
+import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import { AppDataProvider, useAppData } from "@/lib/appdata";
+import Landing from "@/pages/Landing";
+import AuthPage from "@/pages/AuthPage";
+import Onboarding from "@/pages/Onboarding";
+import Mission from "@/pages/Mission";
+import GapScan from "@/pages/GapScan";
+import Review from "@/pages/Review";
+import Score from "@/pages/Score";
+import Inspector from "@/pages/Inspector";
+import Viva from "@/pages/Viva";
+import ProfileSettings from "@/pages/ProfileSettings";
+import PublicProfile from "@/pages/PublicProfile";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+function Gate() {
+  const { data, error } = useAppData();
+  const { pathname } = useLocation();
+  if (error && !data) return <p data-testid="app-load-error" className="p-8 text-navy-500">Could not load your workspace. Refresh to retry.</p>;
+  if (!data) return <div data-testid="app-loading" className="grid min-h-screen place-items-center font-mono text-sm text-navy-500">loading...</div>;
+  const done = data.profile.onboarded;
+  if (pathname !== "/onboarding" && !done) return <Navigate to="/onboarding" replace />;
+  return <Outlet />;
+}
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
+function PrivateLayout() {
   return (
-    // The marker attribute below lets the platform probe detect the stock splash — remove it with this page
-    <div data-emergent-splash>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
+    <>
+      <Show when="signed-in"><AppDataProvider><Gate /></AppDataProvider></Show>
+      <Show when="signed-out"><Navigate to="/sign-in" replace /></Show>
+    </>
   );
-};
+}
 
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
+        <ClerkAuthProvider>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/sign-in/*" element={<AuthPage mode="in" />} />
+            <Route path="/sign-up/*" element={<AuthPage mode="up" />} />
+            <Route path="/p/:handle" element={<PublicProfile />} />
+            <Route element={<PrivateLayout />}>
+              <Route path="/onboarding" element={<Onboarding />} />
+              <Route path="/app" element={<Mission />} />
+              <Route path="/app/gap" element={<GapScan />} />
+              <Route path="/app/review/:id" element={<Review />} />
+              <Route path="/app/score/:id" element={<Score />} />
+              <Route path="/app/inspect/:id" element={<Inspector />} />
+              <Route path="/app/viva/:id" element={<Viva />} />
+              <Route path="/app/profile" element={<ProfileSettings />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <Toaster richColors position="top-right" />
+        </ClerkAuthProvider>
       </BrowserRouter>
     </div>
   );

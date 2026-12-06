@@ -1,0 +1,61 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import axios from "axios";
+import { ShieldCheck, GitCommit } from "lucide-react";
+import { Logo, Mono, SectionLabel, PillarBar, PILLAR_LABELS } from "@/components/wt/ui";
+import { API } from "@/lib/api";
+
+export default function PublicProfile() {
+  const { handle } = useParams();
+  const [p, setP] = useState(null);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => { axios.get(`${API}/public/${handle}`).then((r) => setP(r.data)).catch(() => setMissing(true)); }, [handle]);
+  if (missing) return <div className="grid min-h-screen place-items-center bg-white font-body"><div className="text-center"><Logo /><p data-testid="profile-not-found" className="mt-6 text-navy-500">This profile doesn't exist or isn't published.</p></div></div>;
+  if (!p) return <div className="min-h-screen bg-white" />;
+  const max = Math.max(...p.history.map((h) => h.total), 100);
+  return (
+    <div className="min-h-screen bg-white font-body text-navy">
+      <header className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4"><Logo /><Link to="/sign-up" className="text-sm font-medium text-navy-500 hover:text-navy">Get your own</Link></header>
+      <main className="mx-auto max-w-4xl px-4 pb-16">
+        <section className="grid-paper rounded-xl border border-navy-100 p-6 sm:p-10">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-signal/10 px-3 py-1 text-xs font-semibold text-signal-dark"><ShieldCheck className="h-3.5 w-3.5" />Verified by code review and viva</span>
+          <h1 data-testid="public-name" className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{p.name}</h1>
+          <p className="mt-2 text-navy-500">{[p.degree, p.university].filter(Boolean).join(" · ")}</p>
+          {p.spark && <p className="mt-1 text-sm text-navy-500">Building: <b className="text-navy">{p.spark}</b></p>}
+          <div className="mt-8 flex items-end gap-3">
+            <Mono data-testid="public-score" className="text-7xl font-semibold leading-none">{p.score}</Mono>
+            <Mono className="pb-2 text-xl text-navy-300">/100</Mono>
+            <Mono className="pb-2 text-xs text-navy-500">verified · internship bar {p.benchmark}</Mono>
+          </div>
+        </section>
+
+        <div className="mt-8 grid gap-8 md:grid-cols-[1fr_1.2fr]">
+          <section className="space-y-4 rounded-xl border border-navy-100 p-6">
+            <SectionLabel>Pillars (verified only)</SectionLabel>
+            {Object.keys(PILLAR_LABELS).map((k) => <PillarBar key={k} id={`pub-${k}`} label={PILLAR_LABELS[k]} points={p.pillars[k]} verified />)}
+          </section>
+          <section className="rounded-xl border border-navy-100 p-6">
+            <SectionLabel>Verified milestones</SectionLabel>
+            <ul data-testid="public-milestones" className="mt-4 space-y-4">
+              {p.milestones.map((m) => (
+                <li key={m.contract} className="border-b border-navy-100 pb-4 last:border-0">
+                  <div className="flex items-baseline justify-between"><p className="font-display font-semibold">{m.contract}</p><Mono className="text-signal-dark">{m.total}</Mono></div>
+                  <a href={m.commit_url || m.repo_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-navy-500 hover:text-navy"><GitCommit className="h-3.5 w-3.5" />{m.repo}{m.commit ? ` @ ${m.commit.slice(0, 7)}` : ""}</a>
+                  <p className="mt-1 text-xs text-navy-500">{m.verified_findings} verified findings reviewed</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <section className="mt-8 rounded-xl border border-navy-100 p-6">
+          <SectionLabel>Score history</SectionLabel>
+          <div className="mt-4 flex h-28 items-end gap-2" data-testid="score-history">
+            {p.history.map((h, i) => <div key={i} title={`${h.contract}: ${h.total}`} className="flex flex-1 flex-col items-center justify-end gap-1"><Mono className="text-xs">{h.total}</Mono><div className="w-full max-w-[44px] rounded-t bg-signal" style={{ height: `${(h.total / max) * 80}px` }} /></div>)}
+          </div>
+        </section>
+        <p className="mt-6 text-xs text-navy-500">{p.note}</p>
+      </main>
+    </div>
+  );
+}
