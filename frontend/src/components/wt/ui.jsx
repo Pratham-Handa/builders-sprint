@@ -8,6 +8,14 @@ export const PILLAR_LABELS = {
   viva: "Viva Defense",
 };
 
+export const PILLAR_META = {
+  structure: { scale: 1.4, max: 35, tag: "Core" },
+  viva: { scale: 1.4, max: 35, tag: "Core" },
+  hygiene: { scale: 0.6, max: 15, tag: "Add-on" },
+  production: { scale: 0.6, max: 15, tag: "Add-on" },
+};
+export const scaled = (k, raw) => Math.round((raw || 0) * PILLAR_META[k].scale * 10) / 10;
+
 export const Logo = ({ dark = false, onSun = false, to = "/" }) => (
   <Link to={to} data-testid="wingtern-logo" className="group flex items-center gap-2.5">
     <span className="relative grid h-9 w-9 place-items-center rounded-[9px] border-2 border-ink bg-ink transition-transform group-hover:-rotate-3">

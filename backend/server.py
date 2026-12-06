@@ -31,7 +31,7 @@ import events as events_mod  # noqa: E402
 import learn as learn_mod  # noqa: E402
 from share import render_card, share_html  # noqa: E402
 from viva import apply_block_pick, build_viva, eliminated, finalize, grade_why, public_viva, reset_viva, skip as skip_question  # noqa: E402
-from pipeline import (aggregate, compute_score, evidence_from_structure,  # noqa: E402
+from pipeline import (compare_runs, aggregate, compute_score, evidence_from_structure,  # noqa: E402
                       next_unlock, normalize_skill, CHECKABLE, run_pipeline, viva_state)
 
 mongo_url = os.environ['MONGO_URL']
@@ -136,6 +136,11 @@ class SparkIn(BaseModel):
 class SubmitIn(BaseModel):
     contract_id: str
     repo_url: str
+    rerun_of: Optional[str] = None
+
+
+class FixedIn(BaseModel):
+    fixed: bool
 
 
 class HintIn(BaseModel):
@@ -399,8 +404,12 @@ async def process_submission(sid):
         S, checks, findings, gate = await asyncio.wait_for(work(), 180)
         await set_stage(sid, "scoring")
         gate.update(verified=sum(f["verified"] for f in findings), unverified=sum(not f["verified"] for f in findings))
-        v = build_viva(findings, S)
-        viva = {**v, **viva_state(v["questions"])}
+        prev = await db.submissions.find_one({"id": sub.get("rerun_of"), "user_id": sub["user_id"]}, {"_id": 0, "viva": 1}) if sub.get("rerun_of") else None
+        if prev and (prev.get("viva") or {}).get("passed"):
+            viva = prev["viva"]
+        else:
+            v = build_viva(findings, S)
+            viva = {**v, **viva_state(v["questions"])}
         score = compute_score(checks, findings, viva, 0)
         summary = {"routes": len(S["routes"]), "models": len(S["models"]), "functions": len(S["functions"]), "tests": len(S["tests"]),
                    "languages": S["languages"], "files": len(S["files"]), "total_files": S["total_files"], "sampled": S["sampled"],
@@ -439,6 +448,11 @@ async def submit(body: SubmitIn, p: dict = Depends(get_profile)):
     doc = {"id": sid, "user_id": p["user_id"], "contract_id": body.contract_id, "repo_url": f"https://github.com/{owner}/{repo}", "owner": owner, "repo": repo,
            "branch": branch, "owner_repo": f"{owner}/{repo}".lower(), "status": "running", "stage": "queued", "stage_log": [], "created_at": now(),
            "baseline": aggregate(subs)["total"], "hint_penalty": 0, "findings": [], "checks": []}
+    if body.rerun_of:
+        prev = await db.submissions.find_one({"id": body.rerun_of, "user_id": p["user_id"], "status": "done"}, {"_id": 0, "id": 1})
+        if not prev:
+            raise HTTPException(404, "The review you are re-running was not found.")
+        doc["rerun_of"] = prev["id"]
     await db.submissions.insert_one(dict(doc))
     t = asyncio.create_task(process_submission(sid))
     _tasks.add(t)
@@ -460,6 +474,10 @@ async def decorate(s, uid):
     out["headline"] = {**h, "delta": round(h["total"] - s.get("baseline", 0), 1), "benchmark": INTERNSHIP_BENCHMARK}
     out["contract"] = {"id": s["contract_id"], "title": CONTRACT_BY_ID[s["contract_id"]]["title"]}
     out["next_unlock"] = next_unlock(s)
+    if s.get("rerun_of") and s.get("status") == "done":
+        prev = await db.submissions.find_one({"id": s["rerun_of"], "user_id": uid, "status": "done"}, {"_id": 0})
+        if prev:
+            out["rerun"] = compare_runs(prev, s)
     return out
 
 
@@ -491,6 +509,17 @@ async def ensure_plain(s):
 async def get_submission(sid: str, plain: bool = False, p: dict = Depends(get_profile)):
     s = await load_sub(sid, p["user_id"])
     return await decorate(await ensure_plain(s) if plain else s, p["user_id"])
+
+
+@api.post("/submissions/{sid}/findings/{fid}/fixed")
+async def mark_fixed(sid: str, fid: str, body: FixedIn, p: dict = Depends(get_profile)):
+    s = await load_sub(sid, p["user_id"])
+    f = next((x for x in s["findings"] if x["id"] == fid), None)
+    if not f:
+        raise HTTPException(404, "Finding not found.")
+    f["fixed"] = body.fixed
+    await db.submissions.update_one({"id": sid}, {"$set": {"findings": s["findings"]}})
+    return {"fixed": body.fixed, "ticked": sum(1 for x in s["findings"] if x.get("fixed")), "total": len(s["findings"])}
 
 
 @api.post("/submissions/{sid}/hint")
@@ -733,6 +762,8 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 async def startup():
     await seed_demo()
     await seed_demo_event()
+    async for d in db.submissions.find({"status": "done", "score.core": {"$exists": False}}, {"_id": 0, "id": 1, "checks": 1, "findings": 1, "viva": 1, "hint_penalty": 1}):
+        await db.submissions.update_one({"id": d["id"]}, {"$set": {"score": compute_score(d["checks"], d["findings"], d.get("viva"), d.get("hint_penalty", 0))}})
     app.state.index_task = asyncio.create_task(ensure_indexes())
     await db.submissions.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Server restarted during review. Please resubmit."}})
 

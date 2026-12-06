@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, MessageSquareQuote, Minus, X } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, MessageSquareQuote, Minus, RefreshCw, X } from "lucide-react";
 import Shell from "@/components/wt/Shell";
-import { Mascot, Mono, SectionLabel } from "@/components/wt/ui";
+import { Mascot, Mono, SectionLabel, PILLAR_META, scaled } from "@/components/wt/ui";
+import { errMsg } from "@/lib/api";
 import { useAppData } from "@/lib/appdata";
 
 const PILLARS = [
@@ -35,7 +37,7 @@ function Code({ f }) {
   );
 }
 
-function Problem({ f, index, total, onPrev, onNext, vivaTo }) {
+function Problem({ f, index, total, onPrev, onNext, vivaTo, onFixed }) {
   const [code, setCode] = useState(false);
   useEffect(() => setCode(false), [f.id]);
   const [sev, cls] = SEV[f.severity] || SEV.minor;
@@ -47,6 +49,10 @@ function Problem({ f, index, total, onPrev, onNext, vivaTo }) {
         <Mono className="text-navy-500">{index + 1} of {total}</Mono>
       </div>
       <h2 data-testid="problem-title" className="mt-3 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{f.title}</h2>
+      <label data-testid="fixed-toggle" className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl border-2 border-ink bg-white p-3 text-sm font-semibold hover:bg-sun-soft">
+        <input data-testid="fixed-checkbox" type="checkbox" className="h-5 w-5 accent-black" checked={!!f.fixed} onChange={(e) => onFixed(f, e.target.checked)} />
+        I fixed this one{f.fixed && <span className="font-normal text-navy-500">. Re-run the review to confirm it.</span>}
+      </label>
       <section className="mt-5"><SectionLabel>What's wrong</SectionLabel><p data-testid="problem-text" className="mt-1.5 text-[17px] leading-relaxed">{clean(f.problem)}</p></section>
       <section className="mt-5 rounded-xl border-2 border-dashed border-ink/30 bg-sun-soft p-4"><SectionLabel>Why it matters</SectionLabel><p data-testid="problem-why" className="mt-1.5 leading-relaxed">{clean(f.why_it_matters)}</p></section>
       <section className="mt-5">
@@ -107,6 +113,8 @@ export default function Inspector() {
   const [pillar, setPillar] = useState("structure");
   const [sel, setSel] = useState(0);
   const detail = useRef(null);
+  const nav = useNavigate();
+  const { reload } = useAppData();
   useEffect(() => { api.get(`/submissions/${id}?plain=1`).then(setS).catch(() => setErr(true)); }, [api, id]);
   useEffect(() => setSel(0), [pillar]);
   const list = useMemo(() => (s ? s.findings.filter((f) => f.reviewer === pillar) : []), [s, pillar]);
@@ -116,6 +124,15 @@ export default function Inspector() {
   const P = PILLARS.find((x) => x.id === pillar);
   const pick = (i) => { setSel(i); if (window.innerWidth < 1024) setTimeout(() => detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const checks = s.checks.filter((c) => c.pillar === pillar);
+  const ticked = s.findings.filter((x) => x.fixed).length;
+  const setFixed = async (fnd, val) => {
+    setS((cur) => ({ ...cur, findings: cur.findings.map((x) => (x.id === fnd.id ? { ...x, fixed: val } : x)) }));
+    try { await api.post(`/submissions/${id}/findings/${fnd.id}/fixed`, { fixed: val }); } catch (e) { toast.error(errMsg(e)); }
+  };
+  const rerun = async () => {
+    try { const r = await api.post("/submissions", { contract_id: s.contract_id, repo_url: s.repo_url, rerun_of: id }); await reload(); nav(`/app/review/${r.id}`); }
+    catch (e) { toast.error(errMsg(e)); }
+  };
   return (
     <Shell>
       <Link data-testid="inspector-back-link" to={`/app/score/${id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-ink"><ArrowLeft className="h-4 w-4" />Back to score <Mono>{s.score.total}</Mono></Link>
@@ -139,12 +156,12 @@ export default function Inspector() {
                 <span className={`rounded-full border-2 border-ink px-2 py-0.5 text-[11px] font-bold ${x.tag === "Core" ? "bg-ink text-white" : "bg-white"}`}>{x.tag}</span>
               </div>
               <p className="mt-1 text-sm text-ink/70">{x.blurb}</p>
-              <p className="mt-3 flex flex-wrap items-center gap-x-4 text-sm font-semibold"><Mono>{s.score.pillars[x.id]}/25</Mono><span>{n} {n === 1 ? "problem" : "problems"}</span>{all > 0 && <span className="text-ink/70">{passed}/{all} checks passed</span>}</p>
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 text-sm font-semibold"><Mono>{scaled(x.id, s.score.pillars[x.id])}/{PILLAR_META[x.id].max}</Mono><span>{n} {n === 1 ? "problem" : "problems"}</span>{all > 0 && <span className="text-ink/70">{passed}/{all} checks passed</span>}</p>
             </button>
           );
         })}
       </div>
-      <p data-testid="pillar-score-note" className="mt-3 text-sm text-navy-500">{P.tag === "Add-on" ? "This is an add-on: it adds points, but your verified status comes from Code Structure and the viva. " : ""}Each area scores out of 25. Problems marked "We're confident" lower it (Serious -5, Worth fixing -3, Small -1, at most -10). "Double-check" problems are advice and cost nothing.</p>
+      <p data-testid="pillar-score-note" className="mt-3 text-sm text-navy-500">{P.tag === "Add-on" ? "This is an add-on: it adds points, but your verified status comes from Code Structure and the viva. " : ""}Problems marked "We're confident" lower an area's score. "Double-check" problems are advice and cost nothing.</p>
 
       {checks.length > 0 && <section className="mt-6 card-ink bg-white p-5"><SectionLabel>Quick checks · {P.label}</SectionLabel><div className="mt-3"><Checks checks={checks} /></div></section>}
 
@@ -163,10 +180,15 @@ export default function Inspector() {
                 </li>
               ))}
             </ul>
-            <div ref={detail} className="min-w-0 scroll-mt-20">{f && <Problem f={f} index={sel} total={list.length} onPrev={() => setSel(sel - 1)} onNext={() => setSel(sel + 1)} vivaTo={`/app/viva/${id}`} />}</div>
+            <div ref={detail} className="min-w-0 scroll-mt-20">{f && <Problem f={f} index={sel} total={list.length} onPrev={() => setSel(sel - 1)} onNext={() => setSel(sel + 1)} onFixed={setFixed} vivaTo={`/app/viva/${id}`} />}</div>
           </>
         )}
       </div>
+      <section data-testid="fix-checklist" className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl border-2 border-ink bg-sun-soft p-5">
+        <Mono className="text-3xl font-bold" data-testid="ticked-count">{ticked}/{s.findings.length}</Mono>
+        <p className="min-w-[14rem] flex-1 text-sm"><b>problems you have ticked as fixed.</b> Push your changes to GitHub, then re-run the review. We check the code again and show what really went away.</p>
+        <button data-testid="rerun-btn" onClick={rerun} className="btn-sun"><RefreshCw className="h-4 w-4" />Re-run my review</button>
+      </section>
       {list.length === 0 && <Link data-testid="inspector-to-viva-btn" to={`/app/viva/${id}`} className="btn-sun mt-5">Go to viva <ArrowRight className="h-4 w-4" /></Link>}
     </Shell>
   );

@@ -1042,7 +1042,12 @@
    "viva": 20.2
   },
   "code_total": 64.0,
-  "total": 84.2,
+  "core": 59.1,
+  "bonus": 25.2,
+  "core_max": 70,
+  "bonus_max": 30,
+  "uncapped": 84.3,
+  "total": 84.3,
   "capped": false,
   "verified": true,
   "hint_penalty": 0,

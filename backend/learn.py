@@ -2,7 +2,8 @@ import hashlib
 import re
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from llm import llm_json
@@ -148,7 +149,7 @@ def make_router(db, get_profile, now):
         await db.lesson_progress.update_one({"user_id": p["user_id"], "key": key}, {"$setOnInsert": {"state": "saved", "created_at": now()}, "$set": {
             "concept": body.concept, "title": title, "interest": body.interest, "depth": body.depth, "updated_at": now()}}, upsert=True)
         prog = await db.lesson_progress.find_one({"user_id": p["user_id"], "key": key}, {"_id": 0, "user_id": 0})
-        return {"lesson": doc["content"], "title": title, "interest": body.interest, "depth": body.depth, "cached": cached, "state": prog["state"]}
+        return {"key": key, "lesson": doc["content"], "title": title, "interest": body.interest, "depth": body.depth, "cached": cached, "state": prog["state"]}
 
     @r.post("/progress")
     async def progress(body: ProgressIn, p: dict = Depends(get_profile)):
@@ -158,5 +159,32 @@ def make_router(db, get_profile, now):
         if not res.matched_count:
             raise HTTPException(404, "Open the lesson first.")
         return {"ok": True}
+
+    @r.get("/public/{key}")
+    async def public_lesson(key: str):
+        doc = await db.lessons.find_one({"key": key}, {"_id": 0})
+        if not doc:
+            raise HTTPException(404, "Lesson not found.")
+        return {"key": key, "title": doc["concept"], "interest": doc["interest"], "depth": doc["depth"], "lesson": doc["content"]}
+
+    @r.get("/public/{key}/card.png")
+    async def lesson_card(key: str):
+        import asyncio
+        from share import render_lesson_card
+        doc = await db.lessons.find_one({"key": key}, {"_id": 0})
+        if not doc:
+            raise HTTPException(404, "Lesson not found.")
+        png = await asyncio.to_thread(render_lesson_card, doc)
+        return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+    @r.get("/public/{key}/share", response_class=HTMLResponse)
+    async def lesson_share(key: str, request: Request):
+        from share import lesson_share_html
+        doc = await db.lessons.find_one({"key": key}, {"_id": 0})
+        if not doc:
+            raise HTTPException(404, "Lesson not found.")
+        host = request.headers.get("x-forwarded-host") or request.headers["host"]
+        proto = request.headers.get("x-forwarded-proto", "https").split(",")[0]
+        return HTMLResponse(lesson_share_html(doc, key, f"{proto}://{host}"))
 
     return r

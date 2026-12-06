@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowRight, Loader2, Lock, CheckCircle2, CircleDashed, Github, GraduationCap } from "lucide-react";
 import { Mascot } from "@/components/wt/ui";
+import { when } from "@/components/wt/EventBell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Shell from "@/components/wt/Shell";
@@ -15,6 +16,8 @@ export default function Mission() {
   const nav = useNavigate();
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [evs, setEvs] = useState([]);
+  useEffect(() => { api.get("/events/for-me").then((r) => setEvs(r.items.slice(0, 2))).catch(() => {}); }, [api]);
   const active = data.contracts.find((c) => c.id === data.active_contract);
   const others = data.contracts.filter((c) => c.id !== data.active_contract);
   const h = data.headline;
@@ -89,6 +92,13 @@ export default function Mission() {
             <Link data-testid="learn-strip-cta" to="/app/learn" className="btn-ghost !py-2 text-sm"><GraduationCap className="h-4 w-4" />{data.lessons_open?.length ? "All lessons" : "Learn first"}</Link>
             </div>
           </div>
+
+          {evs.length > 0 && (
+            <div data-testid="events-for-you" className="rise rounded-2xl border-2 border-ink bg-white p-4">
+              <SectionLabel>Events that match your verified skills</SectionLabel>
+              <ul className="mt-2 space-y-1.5">{evs.map((e) => <li key={e.id}><Link data-testid={`mission-event-${e.id}`} to={`/events/${e.id}`} className="flex flex-wrap items-center justify-between gap-2 text-sm hover:underline"><b>{e.title}</b><span className="text-navy-500">{when(e.days_until)} · {e.matched_skills.slice(0, 3).join(", ")}</span></Link></li>)}</ul>
+            </div>
+          )}
 
           <section className="rise card-ink bg-white p-6" style={{ animationDelay: "140ms" }}>
             <div className="flex items-center justify-between">

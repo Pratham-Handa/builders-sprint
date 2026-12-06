@@ -162,6 +162,38 @@ def make_router(db, get_profile, optional_uid, now):
         await db.event_attendees.delete_many({"event_id": eid})
         return {"ok": True}
 
+    @r.get("/for-me")
+    async def for_me(p: dict = Depends(get_profile)):
+        from datetime import date
+        mine = await verified_skills(p["user_id"])
+        if not mine:
+            return {"unread": 0, "items": [], "has_verified": False}
+        seen = {x["event_id"] async for x in db.event_seen.find({"user_id": p["user_id"]}, {"_id": 0, "event_id": 1})}
+        going = {x["event_id"] async for x in db.event_attendees.find({"user_id": p["user_id"]}, {"_id": 0, "event_id": 1})}
+        items = []
+        for e in await db.events.find({"status": "published", "owner_id": {"$ne": p["user_id"]}}, {"_id": 0}).to_list(200):
+            m = re.search(r"(\d{4})-(\d{2})-(\d{2})", e.get("starts_at") or "")
+            days = None
+            if m:
+                try:
+                    days = (date(int(m[1]), int(m[2]), int(m[3])) - date.today()).days
+                except ValueError:
+                    days = None
+                if days is not None and days < 0:
+                    continue
+            matched = [k for k in e.get("skills", []) if normalize_skill(k).lower() in mine]
+            if not matched or e["id"] in going:
+                continue
+            items.append({"id": e["id"], "title": e["title"], "starts_at": e.get("starts_at"), "days_until": days, "matched_skills": matched, "unread": e["id"] not in seen})
+        items.sort(key=lambda i: (i["days_until"] is None, i["days_until"] or 0))
+        return {"unread": sum(i["unread"] for i in items), "items": items, "has_verified": True}
+
+    @r.post("/for-me/read")
+    async def read_all(p: dict = Depends(get_profile)):
+        for i in (await for_me(p))["items"]:
+            await db.event_seen.update_one({"user_id": p["user_id"], "event_id": i["id"]}, {"$setOnInsert": {"at": now()}}, upsert=True)
+        return {"ok": True}
+
     @r.get("/mine")
     async def mine(p: dict = Depends(get_profile)):
         evs = await db.events.find({"owner_id": p["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(100)

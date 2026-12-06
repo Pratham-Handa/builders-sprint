@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowRight, Check, X } from "lucide-react";
+import { ShareLesson } from "@/components/wt/ShareLesson";
 import Shell from "@/components/wt/Shell";
 import Mermaid from "@/components/wt/Mermaid";
 import { Mascot, SectionLabel } from "@/components/wt/ui";
@@ -66,6 +67,7 @@ export default function Lesson() {
           </div>
           {picked !== null && <p data-testid="check-result" className="pop mt-3 text-sm"><b>{picked === c.answer_index ? "Right. " : "Not quite. "}</b>{c.why}</p>}
         </Card>
+        {state === "done" && res.key && <ShareLesson lessonKey={res.key} title={res.title} interest={res.interest} />}
         <div className="flex flex-wrap items-center gap-3 pb-6">
           {state === "done" ? <span data-testid="lesson-done-badge" className="inline-flex items-center gap-1.5 font-semibold"><Check className="h-4 w-4" />Done</span> :
             <button data-testid="lesson-done-btn" onClick={() => mark("done")} className="btn-sun">Mark as done</button>}

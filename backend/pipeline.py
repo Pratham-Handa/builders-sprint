@@ -3,7 +3,7 @@ import asyncio
 import re
 
 from analyzer import numbered, run_detector, select_code, snippet_for
-from contracts import (CONTRACT_BY_ID, CONTRACTS, INTERNSHIP_BENCHMARK, PILLAR_LABELS, PILLAR_MAX,
+from contracts import (BONUS_MAX, CORE_MAX, PILLAR_SCALE, CONTRACT_BY_ID, CONTRACTS, INTERNSHIP_BENCHMARK, PILLAR_LABELS, PILLAR_MAX,
                        UNVERIFIED_CAP, VERIFY_CONFIDENCE, VIVA_PASS)
 from llm import llm_json
 
@@ -147,10 +147,14 @@ def compute_score(checks, findings, viva, hint_penalty):
     viva_pts = round(PILLAR_MAX * viva["avg"], 1) if viva and viva.get("complete") else 0.0
     pillars["viva"] = viva_pts
     penalty = min(8, hint_penalty)
-    capped = not passed and code_total > UNVERIFIED_CAP
-    total = (code_total if passed else min(code_total, UNVERIFIED_CAP)) + viva_pts - penalty
+    core = (pillars["structure"] + viva_pts) * PILLAR_SCALE["structure"]
+    bonus = (pillars["hygiene"] + pillars["production"]) * PILLAR_SCALE["hygiene"]
+    uncapped = core + bonus - penalty
+    capped = not passed and uncapped > UNVERIFIED_CAP
+    total = min(uncapped, UNVERIFIED_CAP) if not passed else uncapped
     return {
-        "pillars": pillars, "code_total": round(code_total, 1), "total": round(max(0.0, total), 1),
+        "pillars": pillars, "code_total": round(code_total, 1), "core": round(core, 1), "bonus": round(bonus, 1), "core_max": CORE_MAX, "bonus_max": BONUS_MAX,
+        "uncapped": round(uncapped, 1), "total": round(max(0.0, total), 1),
         "capped": capped, "verified": passed, "hint_penalty": penalty, "benchmark": INTERNSHIP_BENCHMARK,
     }
 
@@ -187,16 +191,40 @@ def next_unlock(sub):
         return None
     sc, cands = sub["score"], []
     if not sc["verified"]:
-        gain = round((sc["code_total"] - min(sc["code_total"], UNVERIFIED_CAP)) + PILLAR_MAX * 0.8, 1)
+        potential = (sc["pillars"]["structure"] + PILLAR_MAX * 0.8) * PILLAR_SCALE["viva"] + sc.get("bonus", 0)
+        gain = round(max(potential - sc["total"], 0), 1)
         cands.append({"points": gain, "title": "Pass the viva", "detail": "Answer 5 short approach questions about your project map. This unlocks the verified score and lifts the 60-point cap.", "action": "viva"})
     for c in sub["checks"]:
         if c["status"] != "pass":
-            pts = round(PILLAR_MAX * (1 - c["score"]) * c["weight"] / (sum(x["weight"] for x in sub["checks"] if x["pillar"] == c["pillar"]) or 1), 1)
+            pts = round(PILLAR_MAX * (1 - c["score"]) * c["weight"] / (sum(x["weight"] for x in sub["checks"] if x["pillar"] == c["pillar"]) or 1) * PILLAR_SCALE[c["pillar"]], 1)
             cands.append({"points": pts, "title": f"Fix: {c['text']}", "detail": c["note"], "action": "check", "ref": c["id"]})
     for f in sub["findings"]:
-        if f["verified"]:
-            cands.append({"points": float(SEV_PTS[f["severity"]]), "title": f["title"], "detail": f"{f['file']}:{f['line_start']}", "action": "finding", "ref": f["id"]})
+        if f["verified"] and not f.get("fixed"):
+            cands.append({"points": round(SEV_PTS[f["severity"]] * PILLAR_SCALE[f["reviewer"]], 1), "title": f["title"], "detail": f"{f['file']}:{f['line_start']}", "action": "finding", "ref": f["id"]})
     return max(cands, key=lambda c: c["points"]) if cands else None
+
+
+def _title_overlap(a, b):
+    wa, wb = _words(a), _words(b)
+    return len(wa & wb) / len(wa | wb) if wa and wb else 0.0
+
+
+def same_finding(a, b):
+    if a["file"] != b["file"]:
+        return False
+    return abs(a["line_start"] - b["line_start"]) <= 4 or _title_overlap(a["title"], b["title"]) >= 0.3
+
+
+def compare_runs(prev, new):
+    """What happened to the previous review's problems after a re-run."""
+    resolved, still = [], []
+    for f in prev["findings"]:
+        item = {"title": f["title"], "reviewer": f["reviewer"], "ticked": bool(f.get("fixed"))}
+        (still if any(same_finding(f, g) for g in new["findings"]) else resolved).append(item)
+    fresh = [{"title": g["title"], "reviewer": g["reviewer"]} for g in new["findings"] if not any(same_finding(f, g) for f in prev["findings"])]
+    return {"prev_total": prev["score"]["total"], "total": new["score"]["total"], "delta": round(new["score"]["total"] - prev["score"]["total"], 1),
+            "resolved": resolved, "still_open": still, "new_issues": fresh,
+            "prev_pillars": prev["score"]["pillars"]}
 
 
 async def run_pipeline(files, S, contract, spark, set_stage):

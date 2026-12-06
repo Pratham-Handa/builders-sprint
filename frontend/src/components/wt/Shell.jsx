@@ -2,6 +2,7 @@ import { Link, NavLink } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import { Logo } from "@/components/wt/ui";
 import { Tour, TourStart } from "@/components/wt/Tour";
+import EventBell from "@/components/wt/EventBell";
 
 const links = [
   { to: "/app", label: "Mission", id: "nav-mission", end: true },
@@ -34,7 +35,7 @@ export default function Shell({ children }) {
               ))}
             </nav>
           </div>
-          <div className="flex items-center gap-3"><TourStart className="btn-ghost hidden !px-3 !py-1.5 text-sm sm:inline-flex" /><UserButton /></div>
+          <div className="flex items-center gap-3"><TourStart className="btn-ghost hidden !px-3 !py-1.5 text-sm sm:inline-flex" /><EventBell /><UserButton /></div>
         </div>
         <nav className="flex gap-1 overflow-x-auto border-t border-navy-100 px-3 py-1 sm:hidden">
           {links.map((l) => (
