@@ -136,7 +136,8 @@ export default function Landing() {
             <SectionLabel>Events</SectionLabel>
             <h2 className="mt-3 font-display text-4xl font-extrabold tracking-tight">Organisers add an event. Verified students show up on it.</h2>
             <p className="mt-4 text-lg leading-relaxed text-ink/80">Paste an event link, drop the poster or fill a short form. Wingtern fills in the details, you edit them, and the page lists attendees whose verified code matches the skills the event needs.</p>
-            <Link to="/events" data-testid="landing-events-link" className="btn-ghost mt-6"><CalendarCheck className="h-4 w-4" />Browse events</Link>
+            <div className="mt-6 flex flex-wrap gap-3"><Link to="/events" data-testid="landing-events-link" className="btn-ghost"><CalendarCheck className="h-4 w-4" />Browse events</Link>
+            <Link to="/opportunities" data-testid="landing-opps-link" className="btn-ghost">Internships, jobs and hackathons</Link></div>
           </div>
           <div className="card-ink bg-white p-5">
             {["Link, poster image or form", "You review and edit before publishing", "Verified attendees get a badge with matching skills"].map((t, i) => <p key={t} className="flex items-center gap-3 border-b border-dashed border-ink/20 py-3 last:border-0"><Mono className="grid h-7 w-7 place-items-center rounded-md border-2 border-ink bg-sun text-sm font-bold">{i + 1}</Mono>{t}</p>)}

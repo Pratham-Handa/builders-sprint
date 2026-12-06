@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useClerk } from "@clerk/react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, Loader2, Linkedin, ShieldCheck } from "lucide-react";
+import { Copy, ExternalLink, Loader2, Linkedin, ShieldCheck, Trash2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,10 +17,19 @@ export default function ProfileSettings() {
   const { data, api, reload } = useAppData();
   const p = data.profile;
   const verified = data.history.filter((s) => s.verified);
+  const clerk = useClerk();
+  const [confirmText, setConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
   const [drafting, setDrafting] = useState(false);
   const link = `${window.location.origin}/p/${p.handle}`;
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try { await api.del("/account"); toast.success("Your account was deleted."); await clerk.signOut({ redirectUrl: "/" }); }
+    catch (e) { toast.error(errMsg(e)); setDeleting(false); }
+  };
 
   const toggle = async (v) => {
     setBusy(true);
@@ -81,6 +92,15 @@ export default function ProfileSettings() {
               <Button data-testid="copy-linkedin-btn" className="mt-3" onClick={() => copy(draft, "Draft copied")}><Copy className="mr-2 h-4 w-4" />Copy post</Button>
             </div>
           )}
+        </section>
+
+        <section data-testid="delete-account-section" className="space-y-3 rounded-2xl border-2 border-dashed border-ink bg-white p-6">
+          <div className="flex items-center gap-2"><Trash2 className="h-5 w-5" /><p className="font-display text-lg font-semibold">Delete my account</p></div>
+          <p className="text-sm text-navy-500">This removes your sign-in, reviews, lessons, events and public profile for good. It cannot be undone.</p>
+          <Input data-testid="delete-confirm-input" className="h-10 max-w-xs border-2 border-ink" placeholder='Type DELETE to confirm' value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+          <Button data-testid="delete-account-btn" variant="outline" disabled={confirmText !== "DELETE" || deleting} onClick={deleteAccount}>
+            {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Delete everything
+          </Button>
         </section>
       </div>
     </Shell>

@@ -129,3 +129,10 @@ def require_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Not signed in")
     claims = verify_session_token(token)
     return {"user_id": claims["sub"], "session_id": claims.get("sid"), "claims": claims}
+
+
+def delete_clerk_user(user_id: str) -> bool:
+    """Delete the person from Clerk (Backend API). True if deleted or already gone."""
+    r = _http.delete(f"{CLERK_BACKEND_API}/users/{user_id}", timeout=15,
+                     headers={"Authorization": f"Bearer {_secret_key()}", "User-Agent": "wingtern-backend/1.0"})
+    return r.status_code in (200, 404)

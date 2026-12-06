@@ -18,6 +18,7 @@ import PublicProfile from "@/pages/PublicProfile";
 import Learn from "@/pages/Learn";
 import Lesson from "@/pages/Lesson";
 import Events from "@/pages/Events";
+import Opportunities from "@/pages/Opportunities";
 import SharedLesson from "@/pages/SharedLesson";
 import EventDetail from "@/pages/EventDetail";
 import EventNew from "@/pages/EventNew";
@@ -52,6 +53,7 @@ function App() {
             <Route path="/sign-up/*" element={<AuthPage mode="up" />} />
             <Route path="/p/:handle" element={<PublicProfile />} />
             <Route path="/events" element={<Events />} />
+            <Route path="/opportunities" element={<Opportunities />} />
             <Route path="/l/:key" element={<SharedLesson />} />
             <Route path="/events/:id" element={<EventDetail />} />
             <Route element={<PrivateLayout />}>

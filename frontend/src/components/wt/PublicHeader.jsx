@@ -9,6 +9,7 @@ export default function PublicHeader() {
         <Logo />
         <div className="flex items-center gap-2">
           <Link to="/events" data-testid="hdr-events-link" className="rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-navy-50">Events</Link>
+          <Link to="/opportunities" data-testid="hdr-opps-link" className="hidden rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-navy-50 sm:block">Opportunities</Link>
           <Show when="signed-out"><Link to="/sign-in" className="rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-navy-50">Sign in</Link></Show>
           <Show when="signed-in"><Link to="/app" data-testid="hdr-open-app" className="btn-ghost !py-1.5 text-sm">Open app</Link></Show>
         </div>

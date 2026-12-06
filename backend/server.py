@@ -24,10 +24,12 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 from analyzer import RepoError, fetch_repo, parse_repo_url, parse_structure  # noqa: E402
-from clerk_auth import clerk_router, require_user  # noqa: E402
+from clerk_auth import clerk_router, delete_clerk_user, require_user  # noqa: E402
+from starlette.concurrency import run_in_threadpool  # noqa: E402
 from contracts import CONTRACT_BY_ID, CONTRACTS, DETECTOR_HELP, INTERNSHIP_BENCHMARK, PILLAR_LABELS, SPARKS, UNVERIFIED_CAP, VIVA_PASS  # noqa: E402
 from llm import llm_json, llm_text  # noqa: E402
 import events as events_mod  # noqa: E402
+import opportunities as opps_mod  # noqa: E402
 import learn as learn_mod  # noqa: E402
 from share import render_card, share_html  # noqa: E402
 from viva import apply_block_pick, build_viva, eliminated, finalize, grade_why, public_viva, reset_viva, skip as skip_question  # noqa: E402
@@ -522,6 +524,25 @@ async def get_submission(sid: str, plain: bool = False, p: dict = Depends(get_pr
     return await decorate(await ensure_plain(s) if plain else s, p["user_id"])
 
 
+async def purge_user_data(uid):
+    owned = [e["id"] async for e in db.events.find({"owner_id": uid}, {"_id": 0, "id": 1})]
+    await db.event_attendees.delete_many({"$or": [{"user_id": uid}, {"event_id": {"$in": owned}}]})
+    await db.events.delete_many({"owner_id": uid})
+    for coll in ("event_seen", "lesson_progress", "submissions", "profiles"):
+        await db[coll].delete_many({"user_id": uid})
+
+
+@api.delete("/account")
+async def delete_account(user: dict = Depends(require_user)):
+    uid = user["user_id"]
+    if uid in (DEMO_UID, "demo-organizer"):
+        raise HTTPException(403, "The sample account cannot be deleted.")
+    if not await run_in_threadpool(delete_clerk_user, uid):
+        raise HTTPException(502, "Could not remove your sign-in right now. Nothing was deleted. Please try again.")
+    await purge_user_data(uid)
+    return {"deleted": True}
+
+
 @api.get("/health")
 async def health():
     await db.command("ping")
@@ -769,6 +790,7 @@ def optional_uid(request: Request):
 app.include_router(api)
 app.include_router(learn_mod.make_router(db, get_profile, now))
 app.include_router(events_mod.make_router(db, get_profile, optional_uid, now))
+app.include_router(opps_mod.make_router(db, optional_uid))
 app.include_router(clerk_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','), allow_methods=["*"], allow_headers=["*"])
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')

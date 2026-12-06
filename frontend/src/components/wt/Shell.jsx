@@ -9,6 +9,7 @@ const links = [
   { to: "/app/gap", label: "Reality Check", id: "nav-gap" },
   { to: "/app/learn", label: "Learn", id: "nav-learn" },
   { to: "/events", label: "Events", id: "nav-events" },
+  { to: "/opportunities", label: "Opportunities", id: "nav-opportunities" },
   { to: "/app/profile", label: "Verified Profile", id: "nav-profile" },
 ];
 
