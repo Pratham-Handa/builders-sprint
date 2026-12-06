@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the new in-app Delete account feature (backend and UI) and the new Opportunities feature (backend and UI), plus a quick regression check. Backend: 8/8 pytest passed. DELETE /api/account removes the Clerk user (Clerk Backend API lookup returns []) and deletes all of the user's profiles, submissions, lesson_progress, owned events plus their attendees, event_attendees and event_seen. The sample data was not touched: demo-student is still public with 84.3, sample-meetup is still listed, and its demo-student attendee row is still there. Calling with no token or a bad token returns 401. In the UI, the delete button stays disabled until 'DELETE' is typed exactly (lowercase and trailing space are rejected). Clicking it shows the toast 'Your account was deleted.', signs the user out, and the Clerk user and Mongo data are gone. One bug: after deletion the user lands on /sign-in, not on '/' as specified. Opportunities work as specified for anonymous users, lens1 (verified) and ravi (signed in, unverified).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/account + any get_profile endpoint", "issue": "After deletion, a still-valid old JWT used on GET /api/me returns 200 and silently creates a new ghost profile (name 'Student', not onboarded), because get_profile upserts a profile for any verified token. Real Clerk session tokens last about 60s and the session dies with the user, so the window is small, but in-flight or late frontend requests can leave an orphan profile. Calling DELETE /api/account again with the old token returned 200 and removed it (Clerk 404 counts as success). Suggested fix: keep a deleted_users tombstone (or check Clerk) in get_profile, or skip the upsert when the Clerk user lookup returns 404."},
+      {"endpoint": "POST /api/events/for-me/read", "issue": "Not a defect: in the seeded test no event_seen row was created (0 before deletion), so the event_seen purge was only checked as 0 after deletion, not proven on a real row."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ProfileSettings deleteAccount", "issue": "After a successful delete the user ends on /sign-in instead of the landing page '/'. Cause: clerk.signOut({redirectUrl:'/'}) clears the session first. The protected-route guard in App.js line 40 (<Show when=\"signed-out\"><Navigate to=\"/sign-in\" replace/>) then redirects to /sign-in before Clerk's redirectUrl takes over. Fix: navigate('/', {replace:true}) before signOut, or call signOut() and then window.location.replace('/'), or make the guard skip the redirect while a delete is in progress.", "selector": "[data-testid='delete-account-btn']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PublicHeader mobile (390px)", "issues": ["hdr-opps-link is hidden below the sm breakpoint (class 'hidden sm:block'), so anonymous mobile users have no header link to /opportunities. They can only reach it from the landing CTA."]},
+      {"screen": "Opportunities", "issues": ["The listings count text has no data-testid.", "Sorting uses the raw number of matched skills, so a 2/2 full match (op-2) is listed below a 2/3 partial match (op-5) with an earlier deadline. Consider sorting by match ratio, then count."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter9_delete_account_opportunities.py", "/app/test_reports/pytest/iter9.xml"],
+  "action_items": [
+    "Make the post-delete redirect land on '/', not '/sign-in' (ProfileSettings.jsx deleteAccount vs the App.js signed-out guard).",
+    "Optional: stop get_profile from recreating a profile for a deleted user (tombstone check or Clerk 404 check).",
+    "Optional: show an Opportunities link in the PublicHeader on mobile; add a data-testid to the listings count."
+  ],
+  "critical_code_review_comments": [
+    "delete_account deletes from Clerk before purging Mongo. That order is good: if Clerk fails, it returns 502 and nothing is deleted. But if the Mongo purge then fails, the Clerk user is gone and the data is orphaned. The purge is idempotent, so a retry with a fresh token is not possible once the Clerk user is gone. Consider logging the uid for a manual purge.",
+    "purge_user_data does not cover the lessons collection (shared cache, keyed by content, correct to keep) or github_cache (keyed by username, not user_id). Check that github_cache holds no personal data tied to the user.",
+    "server.py is 812 lines, over the 700-line guideline. Consider moving the demo seeding and account code into their own modules.",
+    "Old backend.err.log has a NameError timedelta traceback from an earlier hot-reload. It is fixed now; startup is clean and no new tracebacks appeared during this run."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter9_delete_account_opportunities.py"],
+  "success_rate": {"backend": "100% (8/8 pytest plus manual checks)", "frontend": "92% (delete flow works, redirect target wrong; Opportunities all passing)"},
+  "seed_data_creation": "Created and then deleted del1+clerk_test@example.com (via API) and del2+clerk_test@example.com (via UI). Both Clerk users are gone and Mongo has 0 docs for either. The ghost profile that the old del1 JWT recreated was removed by a second DELETE. No other accounts were changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the pytest with -n 0 (the file depends on test order). It creates and deletes del1 on each run. For the UI delete flow, use ctok.py with a 3rd arg to get a ticket, then open /sign-in?__clerk_ticket=... lens1 is verified with skills Python, FastAPI, SQL, React, Docker, JavaScript and GitHub Actions; ravi is signed in but unverified."
+}

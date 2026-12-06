@@ -27,7 +27,7 @@ export default function ProfileSettings() {
 
   const deleteAccount = async () => {
     setDeleting(true);
-    try { await api.del("/account"); toast.success("Your account was deleted."); await clerk.signOut({ redirectUrl: "/" }); }
+    try { await api.del("/account"); toast.success("Your account was deleted."); await clerk.signOut(); window.location.replace("/"); }
     catch (e) { toast.error(errMsg(e)); setDeleting(false); }
   };
 

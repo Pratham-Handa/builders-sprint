@@ -32,7 +32,7 @@ def make_router(db, optional_uid):
             have = [k for k in skills if normalize_skill(k).lower() in mine]
             out.append({"id": oid, "type": typ, "title": title, "company": company, "location": loc, "pay": pay, "deadline": deadline, "skills": skills,
                         "about": about, "sample": True, "matched": have, "missing": [k for k in skills if k not in have], "signed_in": bool(uid), "verified": bool(mine)})
-        out.sort(key=lambda o: (-len(o["matched"]), o["deadline"]))
+        out.sort(key=lambda o: (-len(o["matched"]) / len(o["skills"]), -len(o["matched"]), o["deadline"]))
         return {"types": TYPES, "items": out}
 
     return r

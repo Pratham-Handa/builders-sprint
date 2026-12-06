@@ -85,6 +85,8 @@ async def get_profile(user: dict = Depends(require_user)):
     p = await db.profiles.find_one({"user_id": uid}, {"_id": 0})
     if p:
         return p
+    if await db.deleted_users.find_one({"user_id": uid}, {"_id": 1}):
+        raise HTTPException(401, "This account was deleted.")
     try:
         name, email = await asyncio.to_thread(clerk_user, uid)
     except Exception:
@@ -539,6 +541,7 @@ async def delete_account(user: dict = Depends(require_user)):
         raise HTTPException(403, "The sample account cannot be deleted.")
     if not await run_in_threadpool(delete_clerk_user, uid):
         raise HTTPException(502, "Could not remove your sign-in right now. Nothing was deleted. Please try again.")
+    await db.deleted_users.update_one({"user_id": uid}, {"$setOnInsert": {"at": now()}}, upsert=True)
     await purge_user_data(uid)
     return {"deleted": True}
 
