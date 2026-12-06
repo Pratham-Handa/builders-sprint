@@ -12,6 +12,7 @@ const PILLARS = [
 ];
 const SEV = { critical: ["Serious", "bg-red-100 text-red-800 border-red-300"], major: ["Worth fixing", "bg-sun/50 text-ink border-ink/40"], minor: ["Small", "bg-navy-50 text-navy-700 border-navy-200"] };
 const CK = { pass: [Check, "text-signal-dark"], partial: [Minus, "text-[#8A5A00]"], fail: [X, "text-red-600"] };
+const ckOf = (st) => CK[st] || CK.fail;
 
 const clean = (t) => (t || "").replace(/```[\s\S]*?```/g, " ").replace(/`/g, "").replace(/\s+/g, " ").trim();
 
@@ -82,7 +83,7 @@ function Checks({ checks }) {
   return (
     <ul data-testid="checks-list" className="space-y-2.5">
       {checks.map((c) => {
-        const [I, cls] = CK[c.status];
+        const [I, cls] = ckOf(c.status);
         const h = c.help;
         return (
           <li key={c.id} data-testid={`check-${c.id}`} className="flex gap-3 text-sm">
@@ -102,12 +103,14 @@ export default function Inspector() {
   const { id } = useParams();
   const { api } = useAppData();
   const [s, setS] = useState(null);
+  const [err, setErr] = useState(false);
   const [pillar, setPillar] = useState("structure");
   const [sel, setSel] = useState(0);
   const detail = useRef(null);
-  useEffect(() => { api.get(`/submissions/${id}?plain=1`).then(setS); }, [api, id]);
+  useEffect(() => { api.get(`/submissions/${id}?plain=1`).then(setS).catch(() => setErr(true)); }, [api, id]);
   useEffect(() => setSel(0), [pillar]);
   const list = useMemo(() => (s ? s.findings.filter((f) => f.reviewer === pillar) : []), [s, pillar]);
+  if (err) return <Shell><p data-testid="inspector-error" className="card-ink bg-sun-soft p-5">Could not open this review. <Link className="font-semibold underline" to="/app">Back to Mission</Link></p></Shell>;
   if (!s) return <Shell><div data-testid="inspector-loading" className="mx-auto max-w-md py-10 text-center"><Mascot className="mx-auto h-32 w-32" scanning /><p className="mt-3 font-semibold">Putting the problems into plain words...</p><p className="text-sm text-navy-500">Older reviews take a few seconds the first time.</p></div></Shell>;
   const f = list[sel];
   const P = PILLARS.find((x) => x.id === pillar);
@@ -141,7 +144,7 @@ export default function Inspector() {
           );
         })}
       </div>
-      {P.tag === "Add-on" && <p data-testid="addon-note" className="mt-3 text-sm text-navy-500">This is an add-on. It adds points, but your verified status comes from Code Structure and the viva.</p>}
+      <p data-testid="pillar-score-note" className="mt-3 text-sm text-navy-500">{P.tag === "Add-on" ? "This is an add-on: it adds points, but your verified status comes from Code Structure and the viva. " : ""}Each area scores out of 25. Problems marked "We're confident" lower it (Serious -5, Worth fixing -3, Small -1, at most -10). "Double-check" problems are advice and cost nothing.</p>
 
       {checks.length > 0 && <section className="mt-6 card-ink bg-white p-5"><SectionLabel>Quick checks · {P.label}</SectionLabel><div className="mt-3"><Checks checks={checks} /></div></section>}
 

@@ -82,6 +82,9 @@ def ground_findings(kind, raw, files, S):
             else:
                 conf -= 0.1
             conf = round(max(0.05, conf), 2)
+            if conf < 0.4:
+                dropped += 1
+                continue
             sev = f.get("severity") if f.get("severity") in SEV_PTS else "minor"
             kept.append({
                 "reviewer": kind, "file": path, "line_start": a, "line_end": b, "severity": sev,
@@ -99,14 +102,24 @@ def ground_findings(kind, raw, files, S):
     return kept, dropped
 
 
+def _words(t):
+    return set(re.findall(r"[a-z]{4,}", (t or "").lower()))
+
+
+def _same_problem(a, b):
+    if a["file"] != b["file"] or abs(a["line_start"] - b["line_start"]) > 4:
+        return False
+    if a["reviewer"] == b["reviewer"]:
+        return True
+    wa, wb = _words(a["title"]), _words(b["title"])
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= 0.3
+
+
 def dedupe(findings):
-    seen, out = set(), []
+    out = []
     for f in sorted(findings, key=lambda x: -x["confidence"]):
-        key = (f["reviewer"], f["file"], f["line_start"] // 4)
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(f)
+        if not any(_same_problem(f, g) for g in out):
+            out.append(f)
     for i, f in enumerate(out, 1):
         f["id"] = f"f{i}"
     return out

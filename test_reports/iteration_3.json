@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 3: Tested the rewritten Code-to-Viva Inspector (light theme, 3 pillar tabs with Core/Add-on tags, problem/why/fix panel, quick checks with plain help, hidden-by-default light code pane, prev/next, go to viva) on the demo submission 440becdd25d2 (4/3/3 findings, all with problem/why/fix steps) and on ONE real fresh review (testdrivenio/fastapi-crud-async -> f10d8d9586db, done in under a minute, 10 findings: structure 4, hygiene 3, production 3, all plain language, no backticks). Score page: inspector tile is yellow (rgb 249,207,23) and pillar label says 'Structure and Viva are core, the rest are add-ons'. ?plain=1 on oldfmt0001 returns problem/why_it_matters/fix_steps for every finding; non-plain GET is fast. Events: create, unpublish (gone from public list, anonymous/non-owner 404, owner sees draft-banner, /events shows 'Your events' with 'Unpublished'), publish again, edit page prefilled without import tabs, skill edit saved; non-owner PUT/DELETE/status return 404. Lesson streak: /p/demo-student learning-card shows 4 lessons and '3-day streak'; API learning {4,3}; fresh user completing a lesson -> lessons_done 1, streak 1, and /app/learn shows learn-streak '1-day streak'. Mobile 390x844: no horizontal overflow on any of the 7 listed pages. Regression: landing 200, viva page loads, /app Mission loads after sign-in. Backend pytest: 10 of 11 passed. The one failure: checks have no 'detector' key.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/submissions/{id}", "issue": "The checks[] items do not include a 'detector' key, although the briefing asked for it. 'help' is correct: it is resolved server-side from CONTRACT_BY_ID (server.py:106-107) but the detector itself is never added to the output. Fix: add 'detector' to the dict built in public_sub (server.py:107)."},
+      {"endpoint": "pipeline (reviewers)", "issue": "The same problem is reported by two reviewers. In the real review f10d8d9586db, 'Anyone can delete notes without logging in' (src/app/api/notes.py:52) appears in both hygiene and production. pipeline.py only removes duplicates within one reviewer, so students see the issue twice and it is probably penalised in two pillars. Fix: remove duplicates across reviewers by (file, line range overlap, title similarity) and keep the one in the more relevant pillar."},
+      {"endpoint": "pipeline (hygiene reviewer)", "issue": "A low-value finding got through. 'Id comparison is written backwards' (confidence 0.3) says in its own text that it is not a bug, which adds noise for students. Consider a confidence floor (for example drop anything under 0.4) or a prompt rule against style-only nitpicks in hygiene."},
+      {"endpoint": "scoring display", "issue": "The demo submission shows Production Readiness 25/25 next to '3 problems', which confuses students. On the real repo, hygiene scored 0.3/25 from 1 critical, 1 major, 1 minor and 1 failed check. The formula is unchanged, so this is not a regression. Consider a one-line explanation in the Inspector of how problems relate to the pillar score."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "EventDetail (unpublished event, owner)", "issue": "The 'I'm attending' button still shows on a draft event. Clicking it fails: POST /attend returns 404 'Event not found.' because attend requires status published (events.py:191). Fix: hide or disable attend-btn when e.status !== 'published' (EventDetail.jsx:49).", "selector": "[data-testid='attend-btn']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Inspector problem list", "issues": ["The body text is plain language, but some titles in the demo seed still use code names, e.g. 'crud.create_item is dead code' and 'Duplicated query branches in read_items'. Titles could follow the same plain-language rule."]},
+      {"screen": "EventNew (mobile)", "issues": ["The Link/Poster/Form import tabs show only icons below sm (labels hidden with 'hidden sm:inline'), so it is unclear what each tab does on a phone. Add short labels or aria-labels."]},
+      {"screen": "App Shell nav (mobile)", "issues": ["The horizontal nav scrolls and cuts the last item at 390px ('Verif...'). This does not overflow the page but looks clipped. A fade or scroll hint would help."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter3_inspector_events.py", "/app/test_reports/pytest/iter3.xml"],
+  "action_items": [
+    "Add 'detector' to each item in checks[] in public_sub (server.py:107), as the spec requires",
+    "Remove duplicate findings across reviewers (the hygiene and production 'no auth on delete' duplicate in real reviews)",
+    "Hide or disable attend-btn on unpublished events (EventDetail.jsx)",
+    "Optional: filter low-confidence style-only findings; use plain-language titles; label event import tabs on mobile"
+  ],
+  "critical_code_review_comments": [
+    "public_sub now returns every finding field (fix, nudge, hints_seen, explanation) without any hint gating. This is intended because the hint ladder was removed, but POST /submissions/{id}/hint still charges a penalty for content the GET already gives away. Retire the endpoint or stop applying the penalty.",
+    "ensure_plain returns s silently when the LLM fails, so the UI then shows the fallback (problem=title, fix_steps=[] -> clean(f.fix)). That is acceptable, but nothing tells the user the plain-language rewrite failed, and the next view retries the LLM call each time.",
+    "Inspector.jsx: api.get has no .catch, so a 404 or 500 leaves the page stuck on 'Putting the problems into plain words...' forever. Add an error state.",
+    "Inspector.jsx Checks: CK[c.status] will throw if a check status is anything other than pass/partial/fail.",
+    "events.shape does N+1 queries (a profile lookup and a submissions query per attendee). Fine for an MVP but will not scale past a few hundred attendees.",
+    "The badge recompute is computed live from e.skills on every GET, so skill edits are reflected straight away. This was checked in code. It could not be checked end to end: the only user with a verified, matching submission (lens1) has a private profile, and I chose not to make that credentials account public."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter3_inspector_events.py"],
+  "success_rate": {"backend": "91% (10/11 pytest; only failure is the missing 'detector' key)", "frontend": "~95% (all Inspector, Score, Events, Learn and Profile flows passed; 1 low-priority attend-on-draft bug)"},
+  "seed_data_creation": "Created Clerk test user iter3real+clerk_test@example.com (onboarded, spark 'TEST spark', 1 lesson done) and its real submission f10d8d9586db (testdrivenio/fastapi-crud-async). There is no delete endpoint for submissions, so it was left in place. The TEST_ events created by pytest and by the UI were deleted by id. lens1 attended and unattended only its own test event, which was then deleted. No seeded data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Getting tokens: python3 /app/memory/ctok.py <email> <Name> [x]. The sign-in ticket (stderr) is single-use, so make a new one for every browser session. lens1 has demo submission 440becdd25d2 and oldfmt0001 (both already plain-upgraded). iter3real user has the real done submission f10d8d9586db. I could not test the 'no-problems' empty state UI because every available submission has findings in all 3 pillars. Run pytest with '-n 0' (pytest.ini adds xdist).",
+  "rca of the issue": "Customer case reproduced against the new implementation. The Inspector is now light throughout (no element wider than 200px has a dark background; the code pane is rgb(247,245,236)), sits inside the Shell header, and leads with plain-language what/why/numbered fix steps with code hidden by default. Real-repo findings are good plain language and populated for all 3 pillars. The remaining quality gap is duplicate findings across pillars and occasional nitpick findings."
+}

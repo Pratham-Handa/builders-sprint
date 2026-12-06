@@ -104,7 +104,7 @@ def public_sub(s, hide_user=True):
         out.append(g)
     s["findings"] = out
     detectors = {c["id"]: c["detector"] for c in CONTRACT_BY_ID[s["contract_id"]]["checks"]} if s.get("contract_id") in CONTRACT_BY_ID else {}
-    s["checks"] = [{**c, "help": DETECTOR_HELP.get(c.get("detector") or detectors.get(c["id"]))} for c in s.get("checks", [])]
+    s["checks"] = [{**c, "detector": c.get("detector") or detectors.get(c["id"]), "help": DETECTOR_HELP.get(c.get("detector") or detectors.get(c["id"]))} for c in s.get("checks", [])]
     if s.get("viva", {}).get("map") is not None:
         s["viva"] = public_viva(s["viva"])
     return s
@@ -499,17 +499,11 @@ async def hint(sid: str, body: HintIn, p: dict = Depends(get_profile)):
     f = next((x for x in s["findings"] if x["id"] == body.finding_id), None)
     if not f:
         raise HTTPException(404, "Finding not found.")
-    seen = f.get("hints_seen", [])
     skipped = False
-    if body.level not in seen:
-        if body.level == 3 and not (1 in seen and 2 in seen):
-            skipped = True
-            s["hint_penalty"] = s.get("hint_penalty", 0) + 2
-        seen = sorted(set(seen + [body.level]))
-        f["hints_seen"] = seen
-        score = compute_score(s["checks"], s["findings"], s["viva"], s["hint_penalty"])
-        await db.submissions.update_one({"id": sid}, {"$set": {"findings": s["findings"], "hint_penalty": s["hint_penalty"], "score": score}})
-    return {"skipped_ladder": skipped, "penalty": 2 if skipped else 0, **await decorate(await load_sub(sid, p["user_id"]), p["user_id"])}
+    if body.level not in f.get("hints_seen", []):
+        f["hints_seen"] = sorted(set(f.get("hints_seen", []) + [body.level]))
+        await db.submissions.update_one({"id": sid}, {"$set": {"findings": s["findings"]}})
+    return {"skipped_ladder": skipped, "penalty": 0, **await decorate(await load_sub(sid, p["user_id"]), p["user_id"])}
 
 
 async def ensure_viva(s):
@@ -686,7 +680,7 @@ async def seed_demo():
         "consent": {"age_confirmed": True, "privacy_accepted": True, "at": now(), "notice_version": "2026-12-v1"},
         "spark": {"title": "Full-stack template study", "description": "Sample data for the demo.", "custom": True}, "onboarded": True, "public": True}}, upsert=True)
     await db.submissions.replace_one({"id": "demo-seed-sub"}, demo_submission(DEMO_UID, "demo-seed-sub"), upsert=True)
-    plain = {f["id"]: {k: f[k] for k in ("problem", "why_it_matters", "fix_steps")} for f in json.loads((ROOT_DIR / "demo_seed.json").read_text())["findings"]}
+    plain = {f["id"]: {k: f[k] for k in ("title", "problem", "why_it_matters", "fix_steps")} for f in json.loads((ROOT_DIR / "demo_seed.json").read_text())["findings"]}
     async for d in db.submissions.find({"demo": True, "id": {"$ne": "demo-seed-sub"}}, {"_id": 0, "id": 1, "findings": 1}):
         for f in d["findings"]:
             f.update(plain.get(f["id"], {}))

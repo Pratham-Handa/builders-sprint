@@ -11,7 +11,7 @@ import { useAppData } from "@/lib/appdata";
 import { errMsg } from "@/lib/api";
 
 const EMPTY = { title: "", description: "", starts_at: "", location: "", url: "", skills: [], source: "form" };
-const TABS = [["link", "From a link", Link2], ["image", "From a poster", FileUp], ["form", "Fill the form", PenLine]];
+const TABS = [["link", "Link", Link2], ["image", "Poster", FileUp], ["form", "Form", PenLine]];
 
 export default function EventNew() {
   const { api } = useAppData();
@@ -51,7 +51,7 @@ export default function EventNew() {
         <div className="rise"><SectionLabel>Organisers</SectionLabel><h1 className="mt-2 font-display text-4xl font-black tracking-tight">{editId ? "Edit your event" : "Add an event"}</h1>
           <p className="mt-2 text-navy-500">Paste a link or drop the poster and we fill in the form. You edit everything before it goes public. Posters are read once and not stored.</p></div>
         {!editId && <div className="grid grid-cols-3 gap-2 rounded-xl border-2 border-ink bg-navy-50 p-1">
-          {TABS.map(([k, l, I]) => <button key={k} data-testid={`event-tab-${k}`} onClick={() => setTab(k)} className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold ${tab === k ? "bg-sun" : "text-navy-500"}`}><I className="h-4 w-4" /><span className="hidden sm:inline">{l}</span></button>)}
+          {TABS.map(([k, l, I]) => <button key={k} data-testid={`event-tab-${k}`} onClick={() => setTab(k)} className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold ${tab === k ? "bg-sun" : "text-navy-500"}`}><I className="h-4 w-4" /><span className="text-xs sm:text-sm">{l}</span></button>)}
         </div>}
         {!editId && tab === "link" && (
           <div className="flex gap-2"><Input data-testid="event-link-input" className="h-11 border-2 border-ink" placeholder="https://lu.ma/your-event" value={link} onChange={(e) => setLink(e.target.value)} />

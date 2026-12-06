@@ -182,22 +182,9 @@ def test_submit_409_and_complete():
 
 def test_hints():
     s = S["sub"]
-    f1, f2 = s["findings"][0]["id"], s["findings"][-1]["id"]
-    base = s["score"]["total"]
+    f1 = s["findings"][0]["id"]
     r = post(f"/submissions/{S['sid']}/hint", {"finding_id": f1, "level": 3}).json()
-    assert r["skipped_ladder"] is True and r["penalty"] == 2
-    assert r["score"]["hint_penalty"] == 2
-    assert r["score"]["total"] == round(max(0, base - 2), 1)
-    g = next(x for x in r["findings"] if x["id"] == f1)
-    assert "fix" in g and "nudge" not in g
-    # repeat level 3 doesn't double-charge
-    r = post(f"/submissions/{S['sid']}/hint", {"finding_id": f1, "level": 3}).json()
-    assert r["score"]["hint_penalty"] == 2
-    if f2 != f1:
-        post(f"/submissions/{S['sid']}/hint", {"finding_id": f2, "level": 1})
-        post(f"/submissions/{S['sid']}/hint", {"finding_id": f2, "level": 2})
-        r = post(f"/submissions/{S['sid']}/hint", {"finding_id": f2, "level": 3}).json()
-        assert r["skipped_ladder"] is False and r["score"]["hint_penalty"] == 2
+    assert r["skipped_ladder"] is False and r["penalty"] == 0 and r["score"]["hint_penalty"] == 0
     assert post(f"/submissions/{S['sid']}/hint", {"finding_id": "f999", "level": 1}).status_code == 404
     assert post(f"/submissions/{S['sid']}/hint", {"finding_id": f1, "level": 4}).status_code == 422
     # reveal all for answer-building

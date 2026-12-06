@@ -46,7 +46,7 @@ export default function EventDetail() {
           {e.description && <p className="mt-4 leading-relaxed">{e.description}</p>}
           <div className="mt-4"><SectionLabel>Skills this event is about</SectionLabel><div className="mt-2"><SkillPills skills={e.skills} /></div></div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button data-testid="attend-btn" onClick={attend} className={e.i_am_attending ? "btn-ghost" : "btn-sun"}>{e.i_am_attending ? "You are attending (tap to undo)" : "I'm attending"}</button>
+            {e.status === "published" && <button data-testid="attend-btn" onClick={attend} className={e.i_am_attending ? "btn-ghost" : "btn-sun"}>{e.i_am_attending ? "You are attending (tap to undo)" : "I'm attending"}</button>}
             {e.url && <a href={e.url} target="_blank" rel="noreferrer noopener" className="btn-ghost text-sm" data-testid="event-external-link">Event page <ExternalLink className="h-4 w-4" /></a>}
             {e.mine && <Link data-testid="edit-event-btn" to={`/app/events/${id}/edit`} className="btn-ghost !py-2 text-sm"><Pencil className="h-4 w-4" />Edit</Link>}
             {e.mine && <button data-testid="toggle-publish-btn" onClick={toggle} className="btn-ghost !py-2 text-sm">{e.status === "published" ? "Unpublish" : "Publish again"}</button>}
